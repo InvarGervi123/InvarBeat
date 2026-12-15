@@ -1,0 +1,88 @@
+# InvarBeat
+
+Created & Developed by Invar Gervi
+
+A browser karaoke studio built with React, TypeScript, Vite, Pitchy and Web Audio. The private catalog contains 11 songs by Yam I Am Unfiltered. Playback, microphone analysis, history and sharing run on the client. No account or backend is required.
+
+## Install and develop
+
+Use Git, Node.js 24.11 or compatible Node 24 and npm. Clone the private repository and open its root directory. The prepared catalog is committed. Playing, building and deploying require no Python installation.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the localhost URL printed by Vite. Use localhost or HTTPS for microphone access. A phone visiting a desktop's plain HTTP LAN address may be unable to request permission. On Windows, stop any active preview before running npm ci to release native dependencies. Use a checkout where development tools have write access.
+
+Select a song to preview either mix. The download button saves the selected version under its original filename. Choose Start karaoke, use headphones and enable the mic. Aim the mint dot at the yellow melody. Octaves are interchangeable. If timing feels displaced, adjust the delay in Settings. For automatic measurement, temporarily disconnect headphones and play three pulses through speakers in a quiet room. Recheck after changing audio routes. Re-enable denied permissions through browser site settings.
+
+My Records filters and sorts local results. Open a past result to download a card or share again. Web Share sends a PNG and text where supported. Copy text and Song link work separately. A song link opens the selection dialog without transmitting a performance. Clearing browser data removes personal records.
+
+## Verify and preview
+
+```sh
+npm test
+npm run build
+npm run test:ui
+npm run preview
+```
+
+The UI suite starts the built app and uses Google Chrome with a browser test audio device. If Chrome is unavailable, run `npx playwright install chromium` and set CHROME_CHANNEL to chromium. Preview normally uses http://localhost:4173. Stop the preview with Ctrl+C. Build output in dist includes the static assets and license notices.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for contracts, scoring formulas and clock alignment. [PROJECT_STATE.md](PROJECT_STATE.md) records the verification boundaries.
+
+## Maintainer song import
+
+Use a trusted full-release ZIP outside public. An import replaces the catalog with the supplied set. The script leaves originals intact and does not prune older assets. Check public for obsolete media before publishing.
+
+Create and activate a Python 3.13 virtual environment. On Windows use .venv/Scripts/Activate.ps1 in PowerShell. On Linux and macOS use source .venv/bin/activate in your shell. Install the importer dependencies and validate one song first.
+
+```sh
+python -m venv .venv
+# Activate the environment here.
+python -m pip install -r scripts/requirements.txt
+python scripts/import_album.py "path/to/album.zip" --first
+```
+
+The first transcription may download local Whisper turbo weights. Set WHISPER_PATH to a local CTranslate2 model directory for offline use. The CPU path is the default. Optional --device cuda requires compatible GPU PyTorch, CUDA, cuDNN and CTranslate2. Models and Python packages stay outside the deployed site.
+
+1. Name originals like Artist - Title.mp3 and mark instrumentals with קריוקי or instrumental. Use MP3 for portability. WAV, OGG and FLAC depend on local decoder and target browser support. The importer preserves original case and Hebrew.
+2. Add exceptional filenames to normalize() with a regression test. TOXIC maps to INVAR and SUNNY maps to סאני. The order list determines the curated picks. The first nine indexes use numbered WebP files and the remaining songs use the studio microphone graphic.
+3. Inspect .cache/sample.json, the exported reference, alignment peaks, pitch coverage and lyric timestamps. Compare first and last cues with the backing. The sample command leaves public/catalog.json intact but can update the first reference. Work on a release branch.
+4. Run the full import below. Both file digests and a pipeline version key the analysis cache. The first song is reused. Change the .v1.json suffix in the importer when changing analysis. The ignored .cache directory is local to each checkout.
+5. Review duplicate, ambiguous and listen-only warnings. Unmatched and rejected recordings have no ref and cannot start gameplay. Update the release-specific test counts when adding songs.
+
+```sh
+python scripts/import_album.py "path/to/album.zip"
+python -m unittest discover -s tests
+npm test
+npm run build
+npm run test:ui
+```
+
+### Correct lyrics and notes
+
+Find the id in public/catalog.json. Copy the lines array from the song's reference into corrections/ID.json, using that id as the filename. Supply the whole array chronologically. Each tuple uses inclusive start seconds, exclusive end seconds and text measured from the beginning of the instrumental.
+
+```json
+{"lines":[[1.2,3.6,"First line"],[4.0,6.2,"Second line"]]}
+```
+
+An optional complete pitch array replaces the 40 ms MIDI frames. Use zero for rests. Repeat the full import with the cache present, inspect the diff and commit corrections together with regenerated references. Never apply the intro offset twice. Automatic lyrics and melody estimates need human listening review.
+
+## Deploy and release
+
+Static hosting exposes audio URLs to site visitors even when the repository is private. Verify rights before any distribution.
+
+1. Connect the private repository to Render, select Static Site on main and use render.yaml as a Blueprint or copy its settings. No server, paid API, database or secret is needed.
+2. Use Node 24.11.0, build command `npm ci && npm run build` and publish directory `dist`. Configure the wildcard rewrite to /index.html. Revalidate HTML, catalog and references. Disable caching on version.json. Use immutable caching for hashed bundles and content-addressed MP3s. Scope microphone permission to self.
+3. Check the HTTPS site, deep links, version manifest, audio seeking and downloads. Complete a physical microphone take on desktop Chrome, Firefox and Safari and on Android Chrome and iOS Safari. Confirm calibration, background pause, microphone release, rotation, result export and native sharing.
+4. For each release increment the numeric version in public/version.json and the npm package files. Set the release date and changelog. Update CHANGELOG.md and PROJECT_STATE.md. Run all checks. Review individual file sizes and git count-objects -vH before committing. This album uses ordinary Git blobs. Never assume LFS pointers become playable audio.
+5. Push the approved release to main. Check from an older tab that updates wait until gameplay ends. For rollback, revert the affected commits and release a higher patch number for existing clients.
+
+## License and rights
+
+Copyright 2026 Invar Gervi. Software is licensed under [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and [CONTRIBUTING.md](CONTRIBUTING.md). Recordings, compositions, lyrics, song-specific reference data and artwork are excluded. Third-party runtime notices are assembled in dist/licenses.txt.
+
+For public software distribution export a new clean repository without private history, music, artwork or corrections. Supply authorized replacement art, an empty catalog or cleared examples and adapt album-specific tests. Removing files from the latest commit alone leaves earlier recordings accessible.
