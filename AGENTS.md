@@ -1,0 +1,1 @@
+Read PROJECT_STATE.md before changes. Preserve the ZIP and audio bytes. Never commit caches, credentials or downloaded model weights. Keep runtime static, bilingual and local. Run npm test and npm run build before release. Use real mic data exclusively during play.
