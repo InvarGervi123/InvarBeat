@@ -22,7 +22,9 @@ test("responsive library, RTL, aliases, streams and downloads", async ({
       ).toBeLessThanOrEqual(width);
     }
   }
-  await page.getByText("Music Library").click();
+  await page
+    .getByRole("button", { name: "Music Library", exact: true })
+    .click();
   await expect(page.locator(".card")).toHaveCount(11);
   await page.getByRole("searchbox").fill("toxic");
   await page.locator(".card").click();
@@ -76,7 +78,7 @@ test("complete take with browser test audio, pause, retry, PNG and history", asy
     songs[6].title,
   );
   await page.reload();
-  await page.getByText("My Records").click();
+  await page.getByRole("button", { name: "My Records", exact: true }).click();
   await expect(page.locator(".entry")).toHaveCount(1);
   await page.locator(".entry").click();
   await expect(page.locator(".result")).toBeVisible();

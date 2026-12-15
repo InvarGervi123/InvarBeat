@@ -1,6 +1,6 @@
 /** The root owns navigation and persisted state. Audio lifetimes are confined to
  * mounted pages. A deep link only opens the picker and never requests a mic. */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   House,
@@ -68,11 +68,15 @@ function App() {
   const t: Translate = (en, he) => (hebrew ? he : en);
   const language = () => lang(!hebrew),
     toggle = () => theme(!dark);
+  const pageScroll = useRef<HTMLDivElement>(null);
   const [modal, open] = useState(false);
   useEffect(() => {
     document.documentElement.lang = t("en", "he");
     document.documentElement.dir = t("ltr", "rtl");
     document.documentElement.dataset.theme = dark ? "dark" : "light";
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", dark ? "#000000" : "#f5f5ef");
   }, [hebrew, dark]);
   useEffect(() => {
     void fetch("/albums.json", { cache: "no-cache" })
@@ -99,6 +103,7 @@ function App() {
     route(p);
     if (p !== "results") setCapture(undefined);
     window.history.replaceState(null, "", "/");
+    if (pageScroll.current) pageScroll.current.scrollTop = 0;
     window.scrollTo(0, 0);
   }
   function pick(s: Song) {
@@ -138,170 +143,178 @@ function App() {
     ["library", LibraryBig, t("Music Library", "ספריית מוזיקה")],
     ["records", Trophy, t("My Records", "השיאים שלי")],
   ] as const;
+  const navigation = (className: string) => (
+    <nav className={className} aria-label={t("Main navigation", "ניווט ראשי")}>
+      {nav.map(([p, Icon, name]) => (
+        <button
+          key={p}
+          aria-current={p === page ? "page" : undefined}
+          onClick={() => go(p)}
+        >
+          <Icon />
+          {name}
+        </button>
+      ))}
+    </nav>
+  );
   return (
-    <>
-      {page !== "game" && (
-        <header>
-          <div className="wrap bar">
-            <button className="brand" dir="ltr" onClick={() => go("home")}>
-              <img alt="" src="/logo.svg" />
-              InvarBeat
-            </button>
-            <nav>
-              {nav.map(([p, Icon, name]) => (
+    <div
+      className={page === "game" ? "app-layout" : "app-layout with-navigation"}
+    >
+      <div className="page-scroll" ref={pageScroll}>
+        {page !== "game" && (
+          <header>
+            <div className="wrap bar">
+              <button className="brand" dir="ltr" onClick={() => go("home")}>
+                <img alt="" src="/logo.svg?v=1.3.1" />
+                InvarBeat
+              </button>
+              {navigation("desktop-nav")}
+              <div className="utility">
                 <button
-                  key={p}
-                  aria-current={p === page ? "page" : undefined}
-                  onClick={() => go(p)}
+                  aria-label={t("Switch to Hebrew", "מעבר לאנגלית")}
+                  onClick={language}
                 >
-                  <Icon />
-                  {name}
+                  <Globe2 />
+                  {t("EN", "HE")}
                 </button>
-              ))}
-            </nav>
-            <div className="utility">
-              <button
-                aria-label={t("Switch to Hebrew", "מעבר לאנגלית")}
-                onClick={language}
-              >
-                <Globe2 />
-                {t("EN", "HE")}
-              </button>
-              <button
-                aria-label={t("Toggle theme", "שינוי ערכת נושא")}
-                onClick={toggle}
-              >
-                {dark ? <Sun /> : <Moon />}
-              </button>
-              <button
-                aria-label={t("Settings", "הגדרות")}
-                onClick={() => go("settings")}
-              >
-                <Gear />
-              </button>
-            </div>
-          </div>
-        </header>
-      )}
-      <main className="wrap">
-        {failed && (
-          <button onClick={() => location.reload()}>
-            {t("Catalog unavailable. Retry", "הספרייה לא זמינה. נסו שוב")}
-          </button>
-        )}
-        {warning && (
-          <p role="alert">
-            {t(
-              "Storage unavailable. Results are kept only until reload.",
-              "האחסון לא זמין. התוצאות יישמרו עד לרענון.",
-            )}
-          </p>
-        )}
-        {page === "home" && (
-          <>
-            <section className="home-title">
-              <div>
-                <h1>{t("Karaoke", "קריוקי")}</h1>
-                <p>
-                  {t(
-                    "Choose a track to listen or sing.",
-                    "בחרו שיר להאזנה או לשירה.",
-                  )}
-                </p>
+                <button
+                  aria-label={t("Toggle theme", "שינוי ערכת נושא")}
+                  onClick={toggle}
+                >
+                  {dark ? <Sun /> : <Moon />}
+                </button>
+                <button
+                  aria-label={t("Settings", "הגדרות")}
+                  onClick={() => go("settings")}
+                >
+                  <Gear />
+                </button>
               </div>
-              <button className="primary" onClick={library}>
-                {t("Browse all songs", "לכל השירים")}
-              </button>
-            </section>
+            </div>
+          </header>
+        )}
+        <main className="wrap">
+          {failed && (
+            <button onClick={() => location.reload()}>
+              {t("Catalog unavailable. Retry", "הספרייה לא זמינה. נסו שוב")}
+            </button>
+          )}
+          {warning && (
+            <p role="alert">
+              {t(
+                "Storage unavailable. Results are kept only until reload.",
+                "האחסון לא זמין. התוצאות יישמרו עד לרענון.",
+              )}
+            </p>
+          )}
+          {page === "home" && (
+            <>
+              <section className="home-title">
+                <div>
+                  <h1>{t("Karaoke", "קריוקי")}</h1>
+                  <p>
+                    {t(
+                      "Choose a track to listen or sing.",
+                      "בחרו שיר להאזנה או לשירה.",
+                    )}
+                  </p>
+                </div>
+                <button className="primary" onClick={library}>
+                  {t("Browse all songs", "לכל השירים")}
+                </button>
+              </section>
+              <Library
+                compact
+                songs={available.slice(0, 5)}
+                t={t}
+                history={history}
+                open={pick}
+              />
+            </>
+          )}
+          {page === "library" && (
             <Library
-              compact
-              songs={available.slice(0, 5)}
+              albums={albums}
+              songs={songs}
               t={t}
               history={history}
               open={pick}
             />
-          </>
+          )}
+          {page === "records" && (
+            <Records
+              songs={songs}
+              history={history}
+              t={t}
+              library={library}
+              show={(h) => {
+                select(songs.find((s) => s.id === h.id));
+                result(h);
+                go("results");
+              }}
+            />
+          )}
+          {page === "game" && selected && (
+            <Game
+              song={selected}
+              t={t}
+              latency={latency}
+              exit={library}
+              finish={finish}
+            />
+          )}
+          {page === "results" && selected && take && (
+            <Results
+              t={t}
+              song={selected}
+              take={take}
+              capture={capture}
+              retry={() => go("game")}
+            />
+          )}
+          {page === "settings" && (
+            <Settings
+              t={t}
+              latency={latency}
+              change={adjust}
+              language={language}
+              dark={dark}
+              theme={toggle}
+            />
+          )}
+          {page === "about" && (
+            <section className="panel">
+              <h1>{t("About", "אודות")} InvarBeat</h1>
+              <p>{credit}</p>
+              <p>{t("Music", "מוזיקה")} · Yam I Am Unfiltered</p>
+              <p>
+                {t(
+                  "Your voice is analyzed on this device. Only scores and preferences are saved locally.",
+                  "הקול מנותח במכשיר. רק ציונים והעדפות נשמרים מקומית.",
+                )}
+              </p>
+              <p>
+                {t(
+                  "Pitch 60% · Timing 30% · Duration 10%",
+                  "גובה הצליל 60% · תזמון 30% · משך 10%",
+                )}
+              </p>
+              <small>
+                v{release.version} · © 2026 Invar Gervi · Apache 2.0 (
+                {t("software only", "תוכנה בלבד")})
+              </small>
+            </section>
+          )}
+        </main>
+        {page !== "game" && (
+          <footer className="wrap">
+            <span>{credit}</span>
+            <button onClick={() => go("about")}>{t("About", "אודות")}</button>
+          </footer>
         )}
-        {page === "library" && (
-          <Library
-            albums={albums}
-            songs={songs}
-            t={t}
-            history={history}
-            open={pick}
-          />
-        )}
-        {page === "records" && (
-          <Records
-            songs={songs}
-            history={history}
-            t={t}
-            library={library}
-            show={(h) => {
-              select(songs.find((s) => s.id === h.id));
-              result(h);
-              go("results");
-            }}
-          />
-        )}
-        {page === "game" && selected && (
-          <Game
-            song={selected}
-            t={t}
-            latency={latency}
-            exit={library}
-            finish={finish}
-          />
-        )}
-        {page === "results" && selected && take && (
-          <Results
-            t={t}
-            song={selected}
-            take={take}
-            capture={capture}
-            retry={() => go("game")}
-          />
-        )}
-        {page === "settings" && (
-          <Settings
-            t={t}
-            latency={latency}
-            change={adjust}
-            language={language}
-            dark={dark}
-            theme={toggle}
-          />
-        )}
-        {page === "about" && (
-          <section className="panel">
-            <h1>{t("About", "אודות")} InvarBeat</h1>
-            <p>{credit}</p>
-            <p>{t("Music", "מוזיקה")} · Yam I Am Unfiltered</p>
-            <p>
-              {t(
-                "Your voice is analyzed on this device. Only scores and preferences are saved locally.",
-                "הקול מנותח במכשיר. רק ציונים והעדפות נשמרים מקומית.",
-              )}
-            </p>
-            <p>
-              {t(
-                "Pitch 60% · Timing 30% · Duration 10%",
-                "גובה הצליל 60% · תזמון 30% · משך 10%",
-              )}
-            </p>
-            <small>
-              v{release.version} · © 2026 Invar Gervi · Apache 2.0 (
-              {t("software only", "תוכנה בלבד")})
-            </small>
-          </section>
-        )}
-      </main>
-      {page !== "game" && (
-        <footer className="wrap">
-          <span>{credit}</span>
-          <button onClick={() => go("about")}>{t("About", "אודות")}</button>
-        </footer>
-      )}
+      </div>
+      {page !== "game" && navigation("mobile-nav")}
       {modal && selected && (
         <Detail
           song={selected}
@@ -328,7 +341,7 @@ function App() {
         }
         t={t}
       />
-    </>
+    </div>
   );
 }
 // Register after rendering, only for production and without forcing a reload.

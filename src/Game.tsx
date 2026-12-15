@@ -35,7 +35,7 @@ function chart(
   for (let j = -40; j < 110; j++) {
     const n = notes[i + j];
     if (n) {
-      c.fillStyle = j < 0 ? "#59827b" : "#85e0bd";
+      c.fillStyle = j < 0 ? "#6428a0" : "#a855f7";
       c.fillRect((j + 40) * 8, y(n) - 5, 9, 10);
     }
   }
@@ -282,7 +282,7 @@ export function Game({
             )}
           </p>
           <button
-            className="yellow"
+            className="primary"
             disabled={mode === "loading"}
             onClick={start}
           >
@@ -330,7 +330,7 @@ export function Game({
           </p>
           <div className="actions">
             <button
-              className="yellow"
+              className="primary"
               disabled={saving}
               onClick={mode === "paused" ? resume : pause}
             >

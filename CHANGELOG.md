@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 — 2026-12-15
+
+- Refined the purple and AMOLED themes, mobile layout and installed app icons.
+
 ## 1.3.0 — 2026-12-15
 
 - Save and export unfinished takes without affecting full-song personal bests.

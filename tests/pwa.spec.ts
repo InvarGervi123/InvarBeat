@@ -28,7 +28,7 @@ test("Chrome can install the standalone app and the worker never caches music or
   }
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
     "href",
-    "/icon-192.png",
+    "/icon-192.png?v=1.3.1",
   );
   const devtools = await context.newCDPSession(page);
   // Playwright's isolated profiles are incognito, which disables the install UI.

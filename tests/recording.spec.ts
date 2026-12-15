@@ -100,7 +100,7 @@ test("records two playback intervals and downloads aligned local WAV files", asy
   expect(writes).toEqual([]);
 
   await page.reload();
-  await page.getByText("השיאים שלי").click();
+  await page.getByRole("button", { name: "השיאים שלי", exact: true }).click();
   await page.locator(".entry").click();
   await expect(page.getByText("שירה בלבד", { exact: true })).toHaveCount(0);
 });
