@@ -2,6 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Copy, Download, Share2, RotateCcw, Link2 } from "lucide-react";
 import type { Song, Take } from "./core";
+import {
+  decodeVocals,
+  renderFullMix,
+  renderVocals,
+  type CapturedTake,
+} from "./recording";
 /** Choose UI strings independently of a song's writing direction. */
 export type Translate = (english: string, hebrew: string) => string;
 /** Stable deep link opens the selected song with playback still stopped. */
@@ -24,16 +30,49 @@ export function Results({
   take,
   t,
   retry,
+  capture,
 }: {
   song: Song;
   take: Take;
   t: Translate;
   retry: () => void;
+  capture?: CapturedTake | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [href, url] = useState("");
   const [png, setPng] = useState<File>(),
     [status, setStatus] = useState("");
+  const [vocalsLink, setVocalsLink] = useState("");
+  const [mixLink, setMixLink] = useState("");
+  const [exportError, setExportError] = useState<"vocals" | "mix">();
+  useEffect(() => {
+    if (!capture || !song.back) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const links: string[] = [];
+    const backing = song.back.url;
+    function makeLink(file: Blob) {
+      const url = URL.createObjectURL(file);
+      links.push(url);
+      return url;
+    }
+    async function prepare() {
+      try {
+        const voice = await decodeVocals(capture!, signal);
+        signal.throwIfAborted();
+        setVocalsLink(makeLink(renderVocals(voice)));
+        const mix = await renderFullMix(voice, backing, signal);
+        setMixLink(makeLink(mix));
+      } catch {
+        if (!signal.aborted) setExportError(links.length ? "mix" : "vocals");
+      }
+    }
+    void prepare();
+    return () => {
+      controller.abort();
+      links.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [capture, song.back]);
   const badge = take.record
     ? t("New personal best!", "שיא אישי חדש!")
     : t("Performance", "ביצוע");
@@ -144,6 +183,43 @@ export function Results({
           {t("Song link", "קישור לשיר")}
         </button>
       </div>
+      {capture !== undefined && (
+        <>
+          <div className="actions">
+            <a
+              href={vocalsLink || undefined}
+              aria-disabled={!vocalsLink}
+              download={song.title + " - Vocals.wav"}
+            >
+              <Download />
+              {t("Vocals Only", "שירה בלבד")}
+            </a>
+            <a
+              href={mixLink || undefined}
+              aria-disabled={!mixLink}
+              download={song.title + " - Full Mix.wav"}
+            >
+              <Download />
+              {t("Full Mix", "מיקס מלא")}
+            </a>
+          </div>
+          <p role="status">
+            {capture === null || exportError === "vocals"
+              ? t("Recording unavailable.", "ההקלטה אינה זמינה.")
+              : exportError === "mix"
+                ? t(
+                    "Full mix unavailable. You can still download your vocals.",
+                    "המיקס המלא אינו זמין. אפשר להוריד את השירה בלבד.",
+                  )
+                : mixLink
+                  ? ""
+                  : t(
+                      "Preparing audio downloads…",
+                      "מכין את קובצי השמע להורדה…",
+                    )}
+          </p>
+        </>
+      )}
       <p role="status">{status}</p>
     </section>
   );

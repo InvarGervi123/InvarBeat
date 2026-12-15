@@ -1,5 +1,6 @@
-/** Capture lives only for one take or calibration. No recording or network sink. */
+/** Capture lives only for one take or calibration. There is no network sink. */
 import { detector } from "./core";
+import { TakeRecorder } from "./recording";
 /** Allocate on a user gesture and release streams even if permission arrives after exit. */
 export class Input {
   context = new AudioContext();
@@ -26,6 +27,11 @@ export class Input {
     this.context.createMediaStreamSource(stream).connect(this.analyser);
     return stream.getAudioTracks()[0];
   }
+  /** Record the existing microphone stream without monitoring it on speakers. */
+  record(delayMs: number) {
+    return new TakeRecorder(this.stream!, delayMs / 1000);
+  }
+
   /** Pitch describes the middle of the analyser window, before its newest sample. */
   get windowCenterDelay() {
     return (500 * this.samples.length) / this.context.sampleRate;

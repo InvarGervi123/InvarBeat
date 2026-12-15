@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 — 2026-12-15
+
+- Download the current karaoke take as vocals-only WAV or a synchronized full mix. Recordings stay in browser memory until you leave the results screen.
+
 ## 1.1.0 — 2026-12-15
 
 - Simplified the library, player and karaoke interface.

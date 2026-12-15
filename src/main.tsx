@@ -29,6 +29,7 @@ import { Settings } from "./Settings";
 import { Records } from "./Records";
 import { Results, type Translate } from "./Results";
 import { Updates } from "./Updates";
+import type { CapturedTake } from "./recording";
 import release from "../public/version.json";
 
 const credit = "Created & Developed by Invar Gervi";
@@ -52,6 +53,7 @@ function App() {
     [failed, fail] = useState(false);
   const [selected, select] = useState<Song>(),
     [take, result] = useState<Take>();
+  const [capture, setCapture] = useState<CapturedTake | null>();
   const [history, update] = useState<Take[]>(() => read("history", [])),
     [warning, warn] = useState(false);
   const [hebrew, lang] = usePreference(
@@ -87,6 +89,7 @@ function App() {
   function go(p: Page) {
     open(false);
     route(p);
+    if (p !== "results") setCapture(undefined);
     window.history.replaceState(null, "", "/");
     window.scrollTo(0, 0);
   }
@@ -95,7 +98,8 @@ function App() {
     open(true);
   }
   /** Compare with prior takes before inserting the newest result. */
-  function finish(grade: Grade) {
+  function finish(grade: Grade, recording: CapturedTake | null) {
+    setCapture(recording);
     const id = selected!.id;
     const comparable = history.filter(
       (take) => take.scoringVersion === SCORING_VERSION,
@@ -230,7 +234,13 @@ function App() {
           />
         )}
         {page === "results" && selected && take && (
-          <Results t={t} song={selected} take={take} retry={() => go("game")} />
+          <Results
+            t={t}
+            song={selected}
+            take={take}
+            capture={capture}
+            retry={() => go("game")}
+          />
         )}
         {page === "settings" && (
           <Settings

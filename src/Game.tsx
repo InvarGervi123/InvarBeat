@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Maximize, Pause, Play, RotateCcw, X, Mic } from "lucide-react";
 import { Input } from "./audio";
+import type { CapturedTake, TakeRecorder } from "./recording";
 import {
   PerformanceScore,
   frame,
@@ -66,12 +67,13 @@ export function Game({
   latency: number;
   t: (en: string, he: string) => string;
   exit: () => void;
-  finish: (g: Grade) => void;
+  finish: (g: Grade, capture: CapturedTake | null) => void;
 }) {
   const audio = useRef<HTMLAudioElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<Input | null>(null),
     score = useRef<PerformanceScore | null>(null);
+  const recording = useRef<TakeRecorder | null>(null);
   const [ref, setRef] = useState<Reference>(),
     [mode, set] = useState<
       "ready" | "loading" | "playing" | "paused" | "error"
@@ -81,6 +83,8 @@ export function Game({
     [accuracy, rate] = useState<number | null>(null),
     [cumulative, setCumulative] = useState<number | null>(null);
   function fail(message: string) {
+    recording.current?.discard();
+    recording.current = null;
     input.current?.close();
     audio.current?.pause();
     msg(message);
@@ -89,6 +93,8 @@ export function Game({
   useEffect(() => {
     const a = audio.current!;
     return () => {
+      recording.current?.discard();
+      recording.current = null;
       input.current?.close();
       input.current = null;
       a.pause();
@@ -130,6 +136,7 @@ export function Game({
       if (!audio.current || input.current !== mic) return;
       setRef({ ...data, lines: read("lyrics." + song.id, data.lines) });
       score.current = new PerformanceScore(data.pitch);
+      recording.current = mic.record(latency);
       audio.current.src = song.back!.url;
       await resume();
     } catch (e) {
@@ -147,6 +154,7 @@ export function Game({
     }
   }
   function pause() {
+    recording.current?.end(audio.current!.currentTime);
     audio.current!.pause();
     set("paused");
   }
@@ -193,6 +201,15 @@ export function Game({
       document.removeEventListener("visibilitychange", hide);
     };
   }, [mode, ref, latency]);
+  async function complete(duration: number) {
+    const recorder = recording.current;
+    const grade = score.current!.grade();
+    const capture = await recorder?.complete(duration);
+    // A restart or route change during the final latency tail cancels this result.
+    if (audio.current?.ended && recording.current === recorder) {
+      finish(grade, capture ?? null);
+    }
+  }
   const line = ref?.lines.findIndex((l) => l[1] > time) ?? -1;
   const current = ref?.lines[line];
   const active = mode === "playing" || mode === "paused";
@@ -200,10 +217,14 @@ export function Game({
     <section className="game panel">
       <audio
         ref={audio}
+        onPlaying={(e) => recording.current?.start(e.currentTarget.currentTime)}
+        onWaiting={(e) => recording.current?.end(e.currentTarget.currentTime)}
         onPause={(e) => {
+          if (!e.currentTarget.ended && e.currentTarget.paused)
+            recording.current?.end(e.currentTarget.currentTime);
           if (mode === "playing" && !e.currentTarget.ended) set("paused");
         }}
-        onEnded={() => finish(score.current!.grade())}
+        onEnded={(e) => void complete(e.currentTarget.currentTime)}
         onError={() =>
           fail(t("Playback failed. Retry.", "ההשמעה נכשלה. נסו שוב."))
         }
@@ -305,6 +326,9 @@ export function Game({
             </button>
             <button
               onClick={() => {
+                audio.current!.pause();
+                recording.current?.discard();
+                recording.current = input.current!.record(latency);
                 audio.current!.currentTime = 0;
                 score.current = new PerformanceScore(ref!.pitch);
                 tick(0);
