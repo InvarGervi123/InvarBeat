@@ -310,4 +310,12 @@ function App() {
     </>
   );
 }
+// Register after rendering, only for production and without forcing a reload.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  void navigator.serviceWorker
+    .register("/sw.js", { updateViaCache: "none" })
+    .catch(() => {
+      /* The web app also runs without service worker support. */
+    });
+}
 createRoot(document.getElementById("root")!).render(<App />);

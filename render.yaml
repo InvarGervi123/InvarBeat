@@ -15,6 +15,12 @@ services:
       - path: /*
         name: Permissions-Policy
         value: microphone=(self)
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
+      - path: /manifest.webmanifest
+        name: Cache-Control
+        value: no-cache
       - path: /version.json
         name: Cache-Control
         value: no-store

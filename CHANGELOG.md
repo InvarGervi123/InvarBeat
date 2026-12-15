@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 — 2026-12-15
+
+- Added browser installation support with standalone display and branded app icons. Songs continue to stream on demand.
+
 ## 1.2.0 — 2026-12-15
 
 - Download the current karaoke take as vocals-only WAV or a synchronized full mix. Recordings stay in browser memory until you leave the results screen.
