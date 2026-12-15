@@ -1,47 +1,150 @@
 /** Offline canvas renderer. No remote art or fonts can taint the export. */
-import {useEffect,useRef,useState} from 'react'
-import {Copy,Download,Share2,RotateCcw,Link2} from 'lucide-react'
-import type {Song,Take} from './core'
+import { useEffect, useRef, useState } from "react";
+import { Copy, Download, Share2, RotateCcw, Link2 } from "lucide-react";
+import type { Song, Take } from "./core";
 /** Choose UI strings independently of a song's writing direction. */
-export type Translate=(english:string,hebrew:string)=>string
+export type Translate = (english: string, hebrew: string) => string;
 /** Stable deep link opens the selected song with playback still stopped. */
-export function link(song:Song){return location.origin+'/?song='+song.id}
+export function link(song: Song) {
+  return location.origin + "/?song=" + song.id;
+}
 /** Clipboard access can be unavailable in private contexts. Offer manual copy. */
-export async function copy(text:string,t:Translate){
- try{await navigator.clipboard.writeText(text);return true}
- catch{window.prompt(t('Copy this text','העתיקו את הטקסט'),text);return false}
+export async function copy(text: string, t: Translate) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    window.prompt(t("Copy this text", "העתיקו את הטקסט"), text);
+    return false;
+  }
 }
 /** Use exactly the same metrics for the PNG, clipboard and native share. */
-export function Results({song,take,t,retry}:{song:Song;take:Take;t:Translate;retry:()=>void}){
- const canvas=useRef<HTMLCanvasElement>(null)
- const [png,setPng]=useState<File>(),[status,setStatus]=useState('')
- const badge=take.record?t('New personal best!','שיא אישי חדש!'):t('Performance','ביצוע')
- const metrics=[t('Pitch','גובה הצליל'),t('Timing','תזמון'),t('Duration','משך')].map((label,i)=>label+' '+[take.pitch,take.timing,take.duration][i]+'%').join('  •  ')
- const text=['InvarBeat',song.title,badge,take.score+'%',metrics,link(song)].join('\n')
- useEffect(()=>{
- const c=canvas.current!.getContext('2d')!
- let live=true
- void document.fonts.ready.then(()=>{
- if(!live)return
- c.fillStyle='#6334ed';c.fillRect(0,0,1080,750);c.textAlign='center'
- function line(value:string,size:number,y:number,color='white'){
- c.fillStyle=color;c.font='bold '+size+'px Outfit Variable, Heebo Variable, sans-serif';c.fillText(value,540,y,1010)
- }
- line('InvarBeat',54,82);line(song.title,64,196);line(take.score+'%',180,394,'#faff63');line(badge,44,480);line(metrics,39,565);line('Created & Developed by Invar Gervi',28,697)
- canvas.current!.toBlob(blob=>{if(blob&&live)setPng(new File([blob],'InvarBeat.png',{type:'image/png'}))})
- })
- return ()=>{live=false}
- },[text])
- async function share(){
- if(navigator.share)try{
- await navigator.share(png&&navigator.canShare?.({files:[png]})?{files:[png],text}:{text});return
- }catch(e){if(e instanceof DOMException&&e.name==='AbortError')return}
- await duplicate(text)
- }
- async function duplicate(value:string){if(await copy(value,t))setStatus(t('Copied!','הועתק!'))}
- return <section className="result panel"><h1>{t('Your results','התוצאות שלך')}</h1>
- <canvas ref={canvas} width={1080} height={750} aria-label={text} role="img"/>
- <div className="actions"><button className="primary" onClick={retry}><RotateCcw/>{t('Sing again','שוב')}</button><button onClick={share}><Share2/>{t('Share','שיתוף')}</button>
- <a download="InvarBeat.png" href={canvas.current?.toDataURL()}><Download/>PNG</a>
- <button onClick={()=>duplicate(text)}><Copy/>{t('Copy text','העתקת טקסט')}</button><button onClick={()=>duplicate(link(song))}><Link2/>{t('Song link','קישור לשיר')}</button></div><p role="status">{status}</p></section>
+export function Results({
+  song,
+  take,
+  t,
+  retry,
+}: {
+  song: Song;
+  take: Take;
+  t: Translate;
+  retry: () => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [href, url] = useState("");
+  const [png, setPng] = useState<File>(),
+    [status, setStatus] = useState("");
+  const badge = take.record
+    ? t("New personal best!", "שיא אישי חדש!")
+    : t("Performance", "ביצוע");
+  const metrics = [
+    t("Pitch", "גובה הצליל"),
+    t("Timing", "תזמון"),
+    t("Duration", "משך"),
+  ]
+    .map(
+      (label, i) =>
+        label + " " + [take.pitch, take.timing, take.duration][i] + "%",
+    )
+    .join("  •  ");
+  const text = [
+    "InvarBeat",
+    song.title,
+    badge,
+    take.score + "%",
+    metrics,
+    link(song),
+  ].join("\n");
+  useEffect(() => {
+    const c = canvas.current!.getContext("2d")!;
+    let live = true,
+      objectURL = "";
+    void document.fonts.ready.then(() => {
+      if (!live) return;
+      c.fillStyle = "#6334ed";
+      c.fillRect(0, 0, 1080, 750);
+      c.textAlign = "center";
+      function line(value: string, size: number, y: number, color = "white") {
+        c.fillStyle = color;
+        c.font =
+          "bold " + size + "px Outfit Variable, Heebo Variable, sans-serif";
+        c.fillText(value, 540, y, 1010);
+      }
+      line("InvarBeat", 54, 82);
+      line(song.title, 64, 196);
+      line(take.score + "%", 180, 394, "#faff63");
+      line(badge, 44, 480);
+      line(metrics, 39, 565);
+      line("Created & Developed by Invar Gervi", 28, 697);
+      // Keep a short-lived object URL instead of encoding a large data URL on each render.
+      canvas.current!.toBlob((blob) => {
+        if (blob && live) {
+          const file = new File([blob], "InvarBeat.png", { type: "image/png" });
+          objectURL = URL.createObjectURL(file);
+          url(objectURL);
+          setPng(file);
+        }
+      });
+    });
+    return () => {
+      live = false;
+      URL.revokeObjectURL(objectURL);
+    };
+  }, [text]);
+  async function share() {
+    if (navigator.share)
+      try {
+        await navigator.share(
+          png && navigator.canShare?.({ files: [png] })
+            ? { files: [png], text }
+            : { text },
+        );
+        return;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return;
+      }
+    await duplicate(text);
+  }
+  async function duplicate(value: string) {
+    if (await copy(value, t)) setStatus(t("Copied!", "הועתק!"));
+  }
+  return (
+    <section className="result panel">
+      <h1>{t("Your results", "התוצאות שלך")}</h1>
+      <canvas
+        ref={canvas}
+        width={1080}
+        height={750}
+        aria-label={text}
+        role="img"
+      />
+      <div className="actions">
+        <button className="primary" onClick={retry}>
+          <RotateCcw />
+          {t("Sing again", "שוב")}
+        </button>
+        <button onClick={share}>
+          <Share2 />
+          {t("Share", "שיתוף")}
+        </button>
+        <a
+          download="InvarBeat.png"
+          href={href || undefined}
+          aria-disabled={!href}
+        >
+          <Download />
+          PNG
+        </a>
+        <button onClick={() => duplicate(text)}>
+          <Copy />
+          {t("Copy text", "העתקת טקסט")}
+        </button>
+        <button onClick={() => duplicate(link(song))}>
+          <Link2 />
+          {t("Song link", "קישור לשיר")}
+        </button>
+      </div>
+      <p role="status">{status}</p>
+    </section>
+  );
 }

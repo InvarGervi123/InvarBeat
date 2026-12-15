@@ -200,6 +200,8 @@ def run():
                 print("ambiguous", name)
                 norm += key
             dest = OUT / (key + Path(name).suffix.lower())
+            if dest.exists() and dest.read_bytes() != data:
+                raise ValueError(f"Existing audio differs from source: {dest}")
             if not dest.exists():
                 dest.write_bytes(data)
             groups.setdefault(norm, {})[role] = dict(
