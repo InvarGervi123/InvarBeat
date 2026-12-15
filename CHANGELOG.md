@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 — 2026-12-15
+
+- Replaced automatic captions with the supplied original lyrics for all 11 karaoke songs and retimed them to the backing tracks.
+
 ## 1.2.1 — 2026-12-15
 
 - Added browser installation support with standalone display and branded app icons. Songs continue to stream on demand.

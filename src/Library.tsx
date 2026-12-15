@@ -319,12 +319,6 @@ export function Detail({
               <Trophy size={16} /> {t("Personal best", "שיא אישי")}{" "}
               {pb == null ? "—" : pb + "%"}
             </p>
-            <small>
-              {t(
-                "Automatically transcribed lyrics may contain errors.",
-                "ייתכנו טעויות בתמלול האוטומטי.",
-              )}
-            </small>
             <button
               onClick={() => editLyrics(!editing)}
               aria-expanded={editing}

@@ -48,3 +48,24 @@ class AlbumTests(unittest.TestCase):
             self.assertTrue(all(0 <= start < end <= song["back"]["duration"]+.01
                                 for start, end, _ in ref["lines"]))
         self.assertEqual(len(hashes), 22)
+
+    def test_official_lyrics(self):
+        """Check every shipped cue against the supplied Markdown, in order."""
+        expected = {}
+        source = Path("corrections/original-lyrics.md").read_text(encoding="utf8")
+        for line in source.splitlines():
+            if line.endswith(":"):
+                title = line[:-1].casefold()
+                expected[title] = []
+            elif line.removesuffix('\\').strip():
+                expected[title].append(line.removesuffix('\\'))
+        songs = json.loads(Path("public/catalog.json").read_text(encoding="utf8"))
+        self.assertEqual(set(expected), {song["title"].casefold() for song in songs})
+        for song in songs:
+            with self.subTest(song=song["title"]):
+                corrections = Path("corrections") / (song["id"] + ".json")
+                corrected = json.loads(corrections.read_text(encoding="utf8"))["lines"]
+                ref = json.loads(Path("public" + song["ref"]).read_text(encoding="utf8"))
+                self.assertEqual(ref["lines"], corrected)
+                self.assertEqual([text for _, _, text in corrected], expected[song["title"].casefold()])
+                self.assertTrue(all(a[1] <= b[0] for a, b in zip(corrected, corrected[1:])))

@@ -1,59 +1,39 @@
 {
   "lines": [
     [
-      27.64,
       29.98,
+      34.28,
+      "My name is Yoav, a rock and roll king,"
+    ],
+    [
+      34.28,
+      40.5,
+      "My name is Yoav, hear my guitar sing,"
+    ],
+    [
+      40.5,
+      46.46,
+      "My name is Yoav, the soul of the swing."
+    ],
+    [
+      46.46,
+      49.28,
       "My name is Yoav"
     ],
     [
-      30,
-      35.18,
-      "My name is Yoav, a rock and roll king."
+      51.05,
+      59.17,
+      "My name is Yoav, I’m plugging it in,"
     ],
     [
-      35.18,
-      39.26,
-      "My name is Yoav, hear my guitar"
+      59.21,
+      65.07,
+      "My name is Yoav, let the concert begin,"
     ],
     [
-      39.26,
-      44.0,
-      "sing. My name is Yoav, the"
-    ],
-    [
-      44.0,
-      48.36,
-      "soul of the swing. My name is"
-    ],
-    [
-      48.36,
-      53.2,
-      "Yoav. My"
-    ],
-    [
-      53.2,
-      57.24,
-      "name is Yoav, I'm plugging"
-    ],
-    [
-      57.24,
-      59.98,
-      "it in. My name is Yoav,"
-    ],
-    [
-      59.98,
-      63.18,
-      "My name is Yoav, let the concert"
-    ],
-    [
-      63.18,
-      67.22,
-      "begin My name is Yoav,"
-    ],
-    [
-      68.04,
-      69.98,
-      "with white tooth grin"
+      65.07,
+      70.65,
+      "My name is Yoav, with wide, toothy grin."
     ],
     [
       70.8,
@@ -62,108 +42,68 @@
     ],
     [
       75.42,
-      79.6,
-      "My name is Yoav,"
+      83.39,
+      "My name is Yoav, the voltage is high,"
     ],
     [
-      80.28,
-      82.48,
-      "the voltage is high"
+      83.39,
+      89.22,
+      "My name is Yoav, a spark in the sky,"
     ],
     [
-      82.48,
-      85.62,
+      89.22,
+      95.12,
+      "My name is Yoav, what a great day to die."
+    ],
+    [
+      95.56,
+      99.76,
       "My name is Yoav"
     ],
     [
-      85.62,
-      88.44,
-      "A spark in the sky"
+      99.76,
+      107.46,
+      "My name is Yoav, my guitar is on fire,"
     ],
     [
-      88.44,
-      91.58,
-      "My name is Yoav"
+      107.7,
+      113.5,
+      "My name is Yoav, a high-voltage wire,"
     ],
     [
-      91.58,
-      94.54,
-      "What a great day to die"
-    ],
-    [
-      94.54,
-      98.76,
-      "My name is Yoav"
-    ],
-    [
-      100.46,
-      103.78,
-      "My name is Yoav"
-    ],
-    [
-      103.78,
-      106.76,
-      "My guitar is on fire"
-    ],
-    [
-      106.76,
-      110.0,
-      "My name is Yoav"
-    ],
-    [
-      110.0,
-      114.32,
-      "A high voltage wire, my name"
-    ],
-    [
-      114.32,
-      118.98,
-      "is Yoav, I've joined Egos Quire,"
+      113.5,
+      119.8,
+      "My name is Yoav, I’ve joined the ghost choir."
     ],
     [
       119.8,
-      123.04,
-      "my name is Yoav."
+      123.26,
+      "My name is Yoav"
     ],
     [
       136.78,
-      141.14,
-      "My name is Yoav, I"
+      143.59,
+      "My name is Yoav, I blew up the stage,"
     ],
     [
-      141.14,
-      145.42,
-      "blew up the stage, My name is"
-    ],
-    [
-      145.42,
+      143.59,
       149.42,
-      "Yoav, the end of an age,"
+      "My name is Yoav, the end of an age,"
     ],
     [
       149.42,
-      152.32,
-      "My name is Joav"
-    ],
-    [
-      152.32,
       155.64,
-      "I'm off the front page"
+      "My name is Yoav, I’m off the front page."
     ],
     [
       155.64,
-      160.18,
-      "My name is Joav"
+      159.98,
+      "My name is Yoav"
     ],
     [
       163.54,
-      168.7,
-      "And my name was"
-    ],
-    [
-      168.7,
-      171.3,
-      "Ben Gvir"
+      171.06,
+      "And my name was… Ben Gvir"
     ]
   ]
 }
