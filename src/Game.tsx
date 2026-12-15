@@ -67,13 +67,15 @@ export function Game({
   latency: number;
   t: (en: string, he: string) => string;
   exit: () => void;
-  finish: (g: Grade, capture: CapturedTake | null) => void;
+  finish: (g: Grade, capture: CapturedTake | null, stoppedAt?: number) => void;
 }) {
   const audio = useRef<HTMLAudioElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
   const input = useRef<Input | null>(null),
     score = useRef<PerformanceScore | null>(null);
   const recording = useRef<TakeRecorder | null>(null);
+  const finishing = useRef(false);
+  const [saving, setSaving] = useState(false);
   const [ref, setRef] = useState<Reference>(),
     [mode, set] = useState<
       "ready" | "loading" | "playing" | "paused" | "error"
@@ -110,6 +112,8 @@ export function Game({
     }
   }
   async function start() {
+    finishing.current = false;
+    setSaving(false);
     set("loading");
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext)
       return fail(
@@ -201,14 +205,31 @@ export function Game({
       document.removeEventListener("visibilitychange", hide);
     };
   }, [mode, ref, latency]);
-  async function complete(duration: number) {
+  async function complete(early: boolean) {
+    const media = audio.current;
+    if (!media || finishing.current || !score.current) return;
+    const duration = media.currentTime;
+    if (early && duration <= 0) return;
+    const partial = early && !media.ended;
+    finishing.current = true;
+    setSaving(true);
     const recorder = recording.current;
-    const grade = score.current!.grade();
+    const mic = input.current;
+    if (partial) pause();
+    // Use the same compensated boundary as live scoring. Reference notes
+    // beyond this prefix never enter the denominator for an early save.
+    const stopFrame =
+      frame(duration, latency + (mic?.windowCenterDelay ?? 0)) + 1;
+    const grade = score.current.grade(
+      partial ? Math.max(0, stopFrame) : undefined,
+    );
     const capture = await recorder?.complete(duration);
-    // A restart or route change during the final latency tail cancels this result.
-    if (audio.current?.ended && recording.current === recorder) {
-      finish(grade, capture ?? null);
-    }
+    if (
+      audio.current === media &&
+      input.current === mic &&
+      recording.current === recorder
+    )
+      finish(grade, capture ?? null, partial ? duration : undefined);
   }
   const line = ref?.lines.findIndex((l) => l[1] > time) ?? -1;
   const current = ref?.lines[line];
@@ -224,7 +245,7 @@ export function Game({
             recording.current?.end(e.currentTarget.currentTime);
           if (mode === "playing" && !e.currentTarget.ended) set("paused");
         }}
-        onEnded={(e) => void complete(e.currentTarget.currentTime)}
+        onEnded={() => void complete(false)}
         onError={() =>
           fail(t("Playback failed. Retry.", "ההשמעה נכשלה. נסו שוב."))
         }
@@ -310,6 +331,7 @@ export function Game({
           <div className="actions">
             <button
               className="yellow"
+              disabled={saving}
               onClick={mode === "paused" ? resume : pause}
             >
               {mode === "paused" ? (
@@ -325,6 +347,7 @@ export function Game({
               )}
             </button>
             <button
+              disabled={saving}
               onClick={() => {
                 audio.current!.pause();
                 recording.current?.discard();
@@ -339,6 +362,14 @@ export function Game({
             >
               <RotateCcw />
               {t("Restart", "התחלה מחדש")}
+            </button>
+            <button
+              disabled={saving || time <= 0}
+              onClick={() => void complete(true)}
+            >
+              {saving
+                ? t("Saving…", "שומר…")
+                : t("Finish and save", "סיום ושמירה")}
             </button>
           </div>
         </>

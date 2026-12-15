@@ -27,3 +27,9 @@ Only ים השמן was used for new Hebrew transcription trials. The published p
 The replay check used aligned vocal estimates from the supplied tracks with sample windows displaced by 10 ms. Across 11 tracks, matched scores ranged from 67–97 for earlier windows and 83–97 for later windows. A 200 ms delay scored 6–41. Compensating that delay restored the corresponding aligned score. A six-semitone shift, seeded broadband noise and silence scored zero across all tracks. בואי תמי is the least robust reference in this check. Roughly 30% of its previously eligible frames remain, reflecting limited confidence in the guide melody. This evaluates the scoring pipeline on the source recordings and cannot establish accuracy on a physical microphone.
 
 Historical takes remain visible and labeled. New bests and summary statistics use the current scoring version. The original recordings and archive were unchanged.
+
+## 1.3.0 update
+
+Early saves retain a score for the elapsed backing timeline and stay out of full-song personal bests. Both result downloads are trimmed to the saved duration. Recordings remain in browser memory on the immediate results screen.
+
+Album metadata is separate from track attribution. The Local Album Manager stages edits and media in .cache/album-manager. The confirmed publish path validates, builds, commits and pushes to origin/main. Render is configured for On Commit for the linked main branch. The manager and its previews are excluded from the static build.

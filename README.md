@@ -17,7 +17,7 @@ Open the localhost URL printed by Vite. Use localhost or HTTPS for microphone ac
 
 Select a song to preview either mix. The download button saves the selected version under its original filename. Choose Start karaoke, use headphones and enable the mic. Aim the mint dot at the yellow melody. Octaves are interchangeable. If timing feels displaced, adjust the delay in Settings. For automatic measurement, temporarily disconnect headphones and play three pulses through speakers in a quiet room. Recheck after changing audio routes. Re-enable denied permissions through browser site settings.
 
-My Records filters and sorts local results. Open a past result to download a card or share again. Web Share sends a PNG and text where supported. Copy text and Song link work separately. A song link opens the selection dialog without transmitting a performance. Clearing browser data removes personal records.
+Use **Finish and save** to keep a partially played take and download the portion you recorded. Incomplete scores are stored in history and excluded from personal bests. Audio is available on the immediate results screen. My Records filters and sorts local results. Open a past result to download a card or share again. Web Share sends a PNG and text where supported. Copy text and Song link work separately. A song link opens the selection dialog without transmitting a performance. Clearing browser data removes personal records.
 
 ## Verify and preview
 
@@ -32,9 +32,29 @@ The UI suite starts the built app and uses Google Chrome with a browser test aud
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for contracts, scoring formulas and clock alignment. [PROJECT_STATE.md](PROJECT_STATE.md) records the verification boundaries.
 
+## Local Album Manager
+
+The manager is a Tk desktop tool in the private checkout. It is excluded from the deployed site. Install Git, Node 24, Python 3.11+ with Tk, and the repository dependencies.
+
+```sh
+npm ci
+python -m venv .venv
+```
+
+- **Windows**. Use the Python installer with Tcl/Tk enabled. Run `.venv\Scripts\python.exe -m pip install -r scripts/requirements.txt`, then double-click `album-manager.cmd` or run it from the repository root.
+- **Linux**. Install your distribution's Python Tk and venv packages, such as `python3-tk` and `python3-venv` on Debian or Ubuntu. Run `.venv/bin/python -m pip install -r scripts/requirements.txt`, then `./album-manager.sh`.
+
+1. On **Albums**, enter a title, album artist credit and optional PNG, JPEG or WebP cover. Save to the draft. Deleting an album moves its songs to Singles.
+2. On **Songs**, enter the song title and track artist credit, choose an album or Single, and import an original and/or instrumental. MP3 is the most portable format. Audio staging preserves the source bytes. Save edits before selecting another item.
+3. Import lyrics from text, Markdown, TSV, or existing correction JSON. Untimed lines get blank timestamps. Enter start seconds, end seconds and lyric text separated by tabs. Use the instrumental clock. Generate pitch and alignment for both audio versions. Generation reuses cached audio analyses where possible and keeps the imported lyrics.
+4. **Preview** opens both mixes and timed cues in your browser from local files. **Validate draft** checks media, memberships, alignment and non-overlapping timestamps. A track with no valid reference remains listen-only.
+5. On a clean, up-to-date `main`, choose **Publish…**, enter a new version and changelog entry, and confirm. The manager builds, commits, and pushes to `origin/main` using your configured Git credential helper or SSH. The linked Render Static Site deploys on commits to `main` when Auto-Deploy is **On Commit**. [Render automatic deployments](https://render.com/docs/deploys#automatic-deploys)
+
+Drafts and previews are held in `.cache/album-manager`. Push failures leave the local release commit intact. Resolve the Git error and retry `git push origin main` from the terminal. Keep your private repository and original source audio.
+
 ## Maintainer song import
 
-Use a trusted full-release ZIP outside public. An import replaces the catalog with the supplied set. The script leaves originals intact and does not prune older assets. Check public for obsolete media before publishing.
+Use a trusted full-release ZIP outside public. The importer updates matching song IDs and retains other catalog entries. Use `--album-id` to assign the batch to an existing album. The script leaves originals intact and does not prune older assets. Check public for obsolete media before publishing.
 
 Create and activate a Python 3.13 virtual environment. On Windows use .venv/Scripts/Activate.ps1 in PowerShell. On Linux and macOS use source .venv/bin/activate in your shell. Install the importer dependencies and validate one song first.
 

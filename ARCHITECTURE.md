@@ -7,6 +7,8 @@ The deployable artifact is a directory of static files. The maintainer builds th
 | Path | Responsibility |
 | --- | --- |
 | scripts/import_album.py | Convert a trusted release ZIP into audio assets, references and the public catalog. |
+| scripts/album_manager.py and scripts/album_manager_data.py | Edit local drafts, reuse the audio pipeline, and publish reviewed changes through Git. |
+| public/albums.json and public/catalog.json | Store album metadata separately from track credits. Optional album IDs link songs to releases. |
 | src/main.tsx | Own page state, direction, theme, selected song, history and transitions. |
 | src/Library.tsx | Search human and alternate names, preview, download and open karaoke for a verified track. |
 | src/audio.ts and Settings.tsx | Manage one input stream and the acoustic round-trip measurement. |
@@ -48,7 +50,7 @@ Source-matched replay checks exercise real aligned vocal estimates, with analysi
 
 ## Persistence, sharing and updates
 
-Keys prefixed by ib. in localStorage hold history, language, dark mode, delay and version guards. Each take stores an ISO date, stable song ID, component percentages, total and record-at-the-time indicator. Best scores are derived from the full history. Zero is retained as a real result. When a write fails the UI warns and keeps the take in memory. Clearing site data removes history.
+Keys prefixed by ib. in localStorage hold history, language, dark mode, delay and version guards. Each take stores an ISO date, stable song ID, component percentages, total and record-at-the-time indicator. Best scores are derived from the full history. Zero is retained as a real result. When a write fails the UI warns and keeps the take in memory. Clearing site data removes history. Early saves store the elapsed backing position and grade only the compensated prefix. They remain visible in history and are excluded from full-song bests. The requested WAV export ends at that same backing position.
 
 The result canvas renders a 1080 × 750 graphic with bundled fonts. A temporary blob URL enables download. Web Share uses a file where supported and text otherwise. Clipboard failure falls back to manual copy. A link identifies the song, never a private history entry.
 

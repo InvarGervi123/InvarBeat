@@ -26,7 +26,9 @@ export function Records({
       sort === "date" ? b.date.localeCompare(a.date) : b.score - a.score,
     );
   const scores = rows
-    .filter((r) => r.scoringVersion === SCORING_VERSION)
+    .filter(
+      (r) => r.scoringVersion === SCORING_VERSION && r.stoppedAt === undefined,
+    )
     .map((r) => r.score);
   return (
     <>
@@ -100,11 +102,13 @@ export function Records({
               <b dir="auto">{song?.title || h.id}</b>
               <em>
                 {new Date(h.date).toLocaleString(t("en", "he"))}
+                {h.stoppedAt !== undefined &&
+                  " · " + t("Incomplete", "לא הושלם")}
                 {h.scoringVersion !== SCORING_VERSION &&
                   " · " + t("Previous scoring", "שיטת ניקוד קודמת")}
               </em>
             </span>
-            {h.record && <Trophy />}
+            {h.record && h.stoppedAt === undefined && <Trophy />}
             {h.score}%<ChevronRight />
           </button>
         );

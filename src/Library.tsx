@@ -11,7 +11,13 @@ import {
   Play,
   Pause,
 } from "lucide-react";
-import { SCORING_VERSION, best, type Song, type Take } from "./core";
+import {
+  SCORING_VERSION,
+  best,
+  type Album,
+  type Song,
+  type Take,
+} from "./core";
 import { LyricsEditor } from "./LyricsEditor";
 import { switchMix } from "./mix";
 import { clock } from "./Game";
@@ -24,23 +30,47 @@ export function Library({
   history,
   open,
   compact = false,
+  albums = [],
 }: {
   songs: Song[];
   t: Translate;
   history: Take[];
   open: (song: Song) => void;
   compact?: boolean;
+  albums?: Album[];
 }) {
   const [query, search] = useState(""),
-    [filter, set] = useState("all");
+    [filter, set] = useState("all"),
+    [collection, choose] = useState("");
   const matches = songs.filter(
     (s) =>
-      [s.title, s.artist, s.back?.name, s.original?.name]
+      (!collection ||
+        (collection === "-" ? !s.albumId : s.albumId === collection)) &&
+      [
+        s.title,
+        s.artist,
+        s.back?.name,
+        s.original?.name,
+        albums.find((album) => album.id === s.albumId)?.title,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query.toLowerCase().trim()) &&
       (filter === "all" || !!s.ref === (filter === "sing")),
   );
+  const groups = compact
+    ? [{ songs: matches }]
+    : [
+        ...albums.map((album) => ({
+          album,
+          songs: matches.filter((song) => song.albumId === album.id),
+        })),
+        {
+          songs: matches.filter(
+            (song) => !albums.some((album) => album.id === song.albumId),
+          ),
+        },
+      ];
   return (
     <>
       {!compact && (
@@ -68,65 +98,110 @@ export function Library({
               <option value="sing">{t("Karaoke", "קריוקי")}</option>
               <option value="listen">{t("Listen only", "האזנה בלבד")}</option>
             </select>
+            {albums.length > 0 && (
+              <select
+                className="album-filter"
+                aria-label={t("Album", "אלבום")}
+                value={collection}
+                onChange={(e) => choose(e.target.value)}
+              >
+                <option value="">{t("All releases", "כל ההוצאות")}</option>
+                {albums.map((album) => (
+                  <option key={album.id} value={album.id}>
+                    {album.title}
+                  </option>
+                ))}
+                {songs.some((song) => !song.albumId) && (
+                  <option value="-">{t("Singles", "סינגלים")}</option>
+                )}
+              </select>
+            )}
           </div>
         </>
       )}
       {!matches.length && (
         <p>{t("No songs match your search.", "לא נמצאו שירים.")}</p>
       )}
-      <div className="song-list">
-        {matches.map((song) => {
-          const pb = best(
-            history.filter((take) => take.scoringVersion === SCORING_VERSION),
-            song.id,
-          );
-          return (
-            <button
-              className="card song-row"
-              key={song.id}
-              onClick={() => open(song)}
+      {groups.map(
+        ({ album, songs: tracks }: { album?: Album; songs: Song[] }) =>
+          tracks.length > 0 && (
+            <section
+              className={compact ? undefined : "album-group"}
+              key={album?.id ?? "singles"}
             >
-              <span className="track-play" aria-hidden="true">
-                <Play />
-              </span>
-              <span className="song-title">
-                <b dir="auto">{song.title}</b>
-                <em>{song.artist}</em>
-              </span>
-              {!compact && pb !== undefined && (
-                <small>
-                  {t("Best", "שיא")} {pb}%
-                </small>
+              {!compact && albums.length > 0 && (
+                <div className="album-heading">
+                  {album?.artwork && (
+                    <img src={album.artwork} alt="" loading="lazy" />
+                  )}
+                  <div>
+                    <h2 dir="auto">
+                      {album?.title ?? t("Singles", "סינגלים")}
+                    </h2>
+                    {album?.artist && <p dir="auto">{album.artist}</p>}
+                  </div>
+                </div>
               )}
-              <small dir="ltr">
-                {clock((song.back || song.original)!.duration)}
-              </small>
-              <span
-                className="song-icon"
-                aria-label={
-                  song.ref
-                    ? t("Karaoke", "קריוקי")
-                    : t("Listen only", "האזנה בלבד")
-                }
-              >
-                {song.ref ? <Mic /> : <Headphones />}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+              <div className="song-list">
+                {tracks.map((song) => {
+                  const pb = best(
+                    history.filter(
+                      (take) => take.scoringVersion === SCORING_VERSION,
+                    ),
+                    song.id,
+                  );
+                  return (
+                    <button
+                      className="card song-row"
+                      key={song.id}
+                      onClick={() => open(song)}
+                    >
+                      <span className="track-play" aria-hidden="true">
+                        <Play />
+                      </span>
+                      <span className="song-title">
+                        <b dir="auto">{song.title}</b>
+                        <em>{song.artist}</em>
+                      </span>
+                      {!compact && pb !== undefined && (
+                        <small>
+                          {t("Best", "שיא")} {pb}%
+                        </small>
+                      )}
+                      <small dir="ltr">
+                        {clock((song.back || song.original)!.duration)}
+                      </small>
+                      <span
+                        className="song-icon"
+                        aria-label={
+                          song.ref
+                            ? t("Karaoke", "קריוקי")
+                            : t("Listen only", "האזנה בלבד")
+                        }
+                      >
+                        {song.ref ? <Mic /> : <Headphones />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ),
+      )}
     </>
   );
 }
 /** Keep both media elements stable. Only the active mix is audible. */
 export function Detail({
   song: s,
+  album,
   t,
   close,
   start,
   pb,
 }: {
   song: Song;
+  album?: Album;
   t: Translate;
   close: () => void;
   start: () => void;
@@ -213,6 +288,7 @@ export function Detail({
         </div>
         <h2 dir="auto">{s.title}</h2>
         <p>{s.artist}</p>
+        {album && <p dir="auto">{album.title}</p>}
         <div className="actions">
           {[s.original, s.back].map(
             (f, i) =>

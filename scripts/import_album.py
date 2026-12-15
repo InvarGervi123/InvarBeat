@@ -158,7 +158,7 @@ order = [
 ]
 
 
-def analyze(v, b, device):
+def analyze(v, b, device, *, transcribe=True):
     """Gate scoring on verified alignment and at least one second of voiced frames. Never expose raw voice estimates from an unverified match."""
     master, back = decode(v), decode(b)
     checks = alignment(master, back)
@@ -171,7 +171,7 @@ def analyze(v, b, device):
     if sum(bool(n) for n in pitch) < 25:
         return {}
     return dict(
-        offset=shift / RATE, pitch=pitch, lines=lyrics(voice, device), checks=checks
+        offset=shift / RATE, pitch=pitch, lines=lyrics(voice, device) if transcribe else [], checks=checks
     )
 
 
@@ -189,6 +189,31 @@ def review_pitch(vocal_file, backing_file, reference):
     return json.loads(output)
 
 
+def cached_reference(vocal, backing, device="cpu", *, transcribe=True):
+    """Reuse analysis by audio hashes. Hand-timed lyrics never invoke Whisper."""
+    CACHE.mkdir(exist_ok=True)
+    key = "-".join(path.stem for path in (vocal, backing))
+    analysis = CACHE / (key + ".v1.json")
+    pitch_only = CACHE / (key + ".melody-v1.json")
+    if analysis.exists() or transcribe:
+        cache = analysis
+    else:
+        cache = pitch_only
+    if not cache.exists():
+        data = analyze(vocal.read_bytes(), backing.read_bytes(), device, transcribe=transcribe)
+        cache.write_text(json.dumps(data), encoding="utf8")
+    reference = json.loads(cache.read_text(encoding="utf8"))
+    if not reference:
+        return {}
+    reviewed = analysis.with_suffix(".pitch-v4.json")
+    if not reviewed.exists():
+        reviewed.write_text(json.dumps(review_pitch(vocal, backing, reference)), encoding="utf8")
+    reference["pitch"] = json.loads(reviewed.read_text(encoding="utf8"))
+    if not transcribe:
+        reference["lines"] = []
+    return reference if sum(bool(note) for note in reference["pitch"]) >= 25 else {}
+
+
 def duration(data):
     """Count decoded samples because variable bitrate headers can misreport time."""
     audio, rate = sf.read(io.BytesIO(data), dtype='float32')
@@ -199,11 +224,18 @@ def run():
     """Export the library, including unpaired tracks. Cache by both file digests. Apply hand corrections last so edits survive reimports."""
     parser = argparse.ArgumentParser()
     parser.add_argument("archive")
+    parser.add_argument("--album-id", help="Assign imported songs to an existing album")
     parser.add_argument("--first", action="store_true")
     parser.add_argument("--device", default="cpu")
     args = parser.parse_args()
     CACHE.mkdir(exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
+    catalog_path = Path("public/catalog.json")
+    existing = json.loads(catalog_path.read_text(encoding="utf8")) if catalog_path.exists() else []
+    if args.album_id:
+        albums = json.loads(Path("public/albums.json").read_text(encoding="utf8"))
+        if args.album_id not in {album["id"] for album in albums}:
+            parser.error("unknown --album-id")
     groups = {}
     with zipfile.ZipFile(args.archive) as z:
         for name, key, data in tracks(z):
@@ -240,23 +272,15 @@ def run():
             art=order.index(norm) if norm in order else 9,
             **g,
         )
+        previous = next((entry for entry in existing if entry["id"] == sid), {})
+        album_id = args.album_id or previous.get("albumId")
+        if album_id:
+            song["albumId"] = album_id
         print(title, flush=True)
         if len(g) == 2:
             paths = [Path("public" + g[k]["url"]) for k in ("original", "back")]
-            cache = CACHE / ("-".join(p.stem for p in paths) + ".v1.json")
-            if not cache.exists():
-                ref = analyze(*(p.read_bytes() for p in paths), args.device)
-                cache.write_text(json.dumps(ref))
-            ref = json.loads(cache.read_text())
+            ref = cached_reference(*paths, args.device)
             if ref:
-                review = cache.with_suffix(".pitch-v4.json")
-                if not review.exists():
-                    review.write_text(json.dumps(review_pitch(*paths, ref)), encoding="utf8")
-                ref["pitch"] = json.loads(review.read_text(encoding="utf8"))
-                if sum(bool(note) for note in ref["pitch"]) < 25:
-                    print("insufficient verified melody", title)
-                    songs.append(song)
-                    continue
                 edit = Path("corrections") / (sid + ".json")
                 if edit.exists():
                     ref.update(json.loads(edit.read_text(encoding="utf-8-sig")))
@@ -280,6 +304,10 @@ def run():
         songs.append(song)
         if args.first:
             break
+    if not args.first:
+        # A ZIP refresh updates matching IDs without removing managed singles or albums.
+        imported = {song["id"]: song for song in songs}
+        songs = [imported.pop(song["id"], song) for song in existing] + list(imported.values())
     Path(".cache/sample.json" if args.first else "public/catalog.json").write_text(
         json.dumps(songs, ensure_ascii=False, indent=2), encoding="utf8"
     )

@@ -15,7 +15,8 @@
       "duration": 176.248
     },
     "offset": 0.0715,
-    "ref": "/songs/871b19eb9f0c.json"
+    "ref": "/songs/871b19eb9f0c.json",
+    "albumId": "yam-i-am-unfiltered"
   },
   {
     "id": "8bc2baf2621b",
@@ -33,7 +34,8 @@
       "duration": 236.957
     },
     "offset": 0.0715,
-    "ref": "/songs/8bc2baf2621b.json"
+    "ref": "/songs/8bc2baf2621b.json",
+    "albumId": "yam-i-am-unfiltered"
   },
   {
     "id": "612eb329f14c",
@@ -51,7 +53,8 @@
       "duration": 130.142
     },
     "offset": 0.0715,
-    "ref": "/songs/612eb329f14c.json"
+    "ref": "/songs/612eb329f14c.json",
+    "albumId": "yam-i-am-unfiltered"
   },
   {
     "id": "f7977cf48f93",
@@ -69,7 +72,8 @@
       "duration": 42.083
     },
     "offset": 0.4381875,
-    "ref": "/songs/f7977cf48f93.json"
+    "ref": "/songs/f7977cf48f93.json",
+    "albumId": "yam-i-am-unfiltered"
   },
   {
     "id": "4f4a84b97183",
@@ -87,7 +91,8 @@
       "duration": 184.294
     },
     "offset": 0.0715,
-    "ref": "/songs/4f4a84b97183.json"
+    "ref": "/songs/4f4a84b97183.json",
+    "albumId": "yam-i-am-unfiltered"
   },
   {
     "id": "a80def4cbe90",
@@ -105,7 +110,8 @@
       "duration": 234.188
     },
     "offset": 0.0715,
-    "ref": "/songs/a80def4cbe90.json"
+    "ref": "/songs/a80def4cbe90.json",
+    "albumId": "yam-i-am-unfiltered"
   },
   {
     "id": "cc7d6a60dd98",
@@ -123,7 +129,8 @@
       "duration": 44.904
     },
     "offset": 11.6715,
-    "ref": "/songs/cc7d6a60dd98.json"
+    "ref": "/songs/cc7d6a60dd98.json",
+    "albumId": "yam-i-am-unfiltered"
   },
   {
     "id": "a0e05155bffb",
@@ -141,7 +148,8 @@
       "duration": 59.141
     },
     "offset": 0.5048125,
-    "ref": "/songs/a0e05155bffb.json"
+    "ref": "/songs/a0e05155bffb.json",
+    "albumId": "yam-i-am-unfiltered"
   },
   {
     "id": "0bbdf5ba61ae",
@@ -159,7 +167,8 @@
       "duration": 321.097
     },
     "offset": 0.0715,
-    "ref": "/songs/0bbdf5ba61ae.json"
+    "ref": "/songs/0bbdf5ba61ae.json",
+    "albumId": "yam-i-am-unfiltered"
   },
   {
     "id": "cac729832e48",
@@ -177,7 +186,8 @@
       "duration": 197.355
     },
     "offset": 0.0715,
-    "ref": "/songs/cac729832e48.json"
+    "ref": "/songs/cac729832e48.json",
+    "albumId": "yam-i-am-unfiltered"
   },
   {
     "id": "511c0693297d",
@@ -195,6 +205,7 @@
       "duration": 146.913
     },
     "offset": 22.2714375,
-    "ref": "/songs/511c0693297d.json"
+    "ref": "/songs/511c0693297d.json",
+    "albumId": "yam-i-am-unfiltered"
   }
 ]

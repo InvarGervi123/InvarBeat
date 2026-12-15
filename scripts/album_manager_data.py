@@ -1,0 +1,389 @@
+"""Local catalog drafts and release operations. The static build never imports this module."""
+
+from copy import deepcopy
+from hashlib import sha256
+from html import escape
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+from uuid import uuid4
+
+from .import_album import cached_reference, duration, verified
+
+
+def load_json(path):
+    """Read a UTF-8 catalog or draft."""
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def write_json(path, data):
+    """Replace complete documents atomically, including persistent local drafts."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
+    temporary.replace(path)
+
+
+def lyric_rows(path, title):
+    """Read plain lines, Markdown song sections, correction JSON or timed TSV."""
+    if path.suffix.lower() == ".json":
+        return load_json(path)["lines"]
+    text = path.read_text(encoding="utf-8-sig")
+    if path.suffix.lower() != ".md":
+        return parse_cues(text)
+    sections = {}
+    selected = None
+    plain = []
+    for raw in text.splitlines():
+        line = raw.removesuffix("\\")
+        heading = line.rstrip(":").lstrip("# ").strip().casefold()
+        if raw.startswith(("# ", "## ", "### ")) or raw.endswith(":"):
+            selected = sections.setdefault(heading, [])
+        elif line.strip():
+            (selected if selected is not None else plain).append(line)
+    if title.casefold() in sections:
+        lines = sections[title.casefold()]
+    elif len(sections) > 1:
+        raise ValueError("This file contains multiple song headings. Set the matching song title first.")
+    else:
+        lines = plain + (next(iter(sections.values())) if sections else [])
+    return parse_cues("\n".join(lines))
+
+
+def parse_cues(text):
+    """Convert TAB-separated start, end and text to editable rows."""
+    rows = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        fields = line.split("\t", 2)
+        if len(fields) != 3:
+            rows.append([None, None, line])
+            continue
+        start, end, lyric = fields
+        rows.append([float(start) if start.strip() else None, float(end) if end.strip() else None, lyric])
+    return rows
+
+
+def validate_cues(rows, seconds):
+    """A cue uses the backing clock. Require increasing, non-overlapping times."""
+    previous = 0
+    for index, (start, end, text) in enumerate(rows, 1):
+        if (start is None or end is None or not math.isfinite(start) or not math.isfinite(end)
+                or not previous <= start < end <= seconds or not text.strip()):
+            raise ValueError(f"Cue {index} needs text and non-overlapping start/end seconds within the backing track.")
+        previous = end
+
+
+def git(*args):
+    """Use the repository's configured Git authentication and never print credentials."""
+    result = subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf8", errors="replace")
+    if result.returncode:
+        raise RuntimeError(f"Git {args[0]} failed. Check the repository and authentication in your terminal.")
+    return result.stdout.strip()
+
+
+class CatalogDraft:
+    """Manage staged audio, references and edits without touching tracked files."""
+
+    def __init__(self, folder=Path(".cache/album-manager"), public=Path("public")):
+        self.folder = folder
+        self.public = public
+        self.file = folder / "draft.json"
+        self.baseline = [load_json(public / name) for name in ("albums.json", "catalog.json")]
+        if self.file.exists():
+            draft = load_json(self.file)
+            if draft["baseline"] != self.baseline:
+                raise ValueError(f"The published catalog changed since this draft began. Back up {self.file} before starting a new draft.")
+            self.albums, self.songs, self.cues = draft["albums"], draft["songs"], draft["cues"]
+        else:
+            self.albums, self.songs = deepcopy(self.baseline)
+            self.cues = {}
+
+    def persist(self):
+        """Keep draft edits and an optimistic lock against external catalog changes."""
+        write_json(self.file, dict(baseline=self.baseline, albums=self.albums, songs=self.songs, cues=self.cues))
+
+    def path(self, url, *, staged=False):
+        """Resolve only catalog-owned file namespaces inside the staging or public tree."""
+        match = re.fullmatch(r"/(songs|albums)/[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+", url)
+        if not match:
+            raise ValueError(f"Unsupported catalog asset path: {url}")
+        relative = url[1:]
+        candidate = self.folder / relative
+        return candidate if staged or candidate.is_file() else self.public / relative
+
+    @staticmethod
+    def new_id():
+        """Allocate a persistent ID independent of display title and album."""
+        return uuid4().hex[:16]
+
+    def import_asset(self, path, *, artwork=False):
+        """Stage a content-addressed asset. Original source files stay untouched."""
+        if path.stat().st_size > 100_000_000:
+            raise ValueError("Files larger than 100 MB cannot be published through ordinary Git.")
+        ext = path.suffix.lower()
+        allowed = (".png", ".jpg", ".jpeg", ".webp") if artwork else (".mp3", ".wav", ".flac", ".ogg")
+        if ext not in allowed:
+            raise ValueError("Choose a supported image or audio file.")
+        data = path.read_bytes()
+        if artwork:
+            valid = data.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")) or data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+            if not valid:
+                raise ValueError("Artwork must be a valid PNG, JPEG or WebP file.")
+        seconds = None if artwork else duration(data)
+        key = sha256(data).hexdigest()[:16]
+        url = f"/{'albums' if artwork else 'songs'}/{key}{ext}"
+        target = self.path(url, staged=True)
+        if not self.path(url).exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        if artwork:
+            return url
+        if not seconds:
+            raise ValueError("The audio file contains no samples.")
+        return {"name": path.name, "url": url, "duration": seconds}
+
+    def lyrics(self, song):
+        """Draft edits take precedence over the currently published cue list."""
+        if song["id"] in self.cues:
+            return deepcopy(self.cues[song["id"]])
+        return load_json(self.path(song["ref"]))["lines"] if song.get("ref") else []
+
+    def change_audio(self, song, role, track):
+        """A changed source pair invalidates its old alignment and pitch reference."""
+        old = song.get(role, {})
+        if old.get("url") == (track or {}).get("url"):
+            if track:
+                song[role] = track
+            return
+        self.cues[song["id"]] = self.lyrics(song)
+        song.pop("ref", None)
+        song.pop("offset", None)
+        if track:
+            song[role] = track
+        else:
+            song.pop(role, None)
+
+    def generate(self, song):
+        """Reuse cached pairing, pitch extraction and pitch review. Keep hand-timed lyrics."""
+        if not song.get("original") or not song.get("back"):
+            raise ValueError("Both audio versions are required.")
+        self.cues[song["id"]] = self.lyrics(song)
+        reference = cached_reference(
+            self.path(song["original"]["url"]),
+            self.path(song["back"]["url"]), transcribe=False,
+        )
+        if not reference:
+            raise ValueError("The audio versions did not yield a verified alignment and melody. This song can stay listen-only.")
+        song["offset"] = reference["offset"]
+        song["ref"] = f"/songs/{song['id']}.json"
+        write_json(self.path(song["ref"], staged=True), reference)
+        self.persist()
+
+    def validate(self):
+        """Check IDs, links, media, lyrics and the verified backing-time contract."""
+        for row in [*self.albums, *self.songs, *self.baseline[1]]:
+            if not re.fullmatch(r"[a-zA-Z0-9_-]+", row["id"]):
+                raise ValueError("Invalid album or song ID.")
+        albums = {album["id"] for album in self.albums}
+        if len(albums) != len(self.albums) or len({s["id"] for s in self.songs}) != len(self.songs):
+            raise ValueError("Album and song IDs must be unique.")
+        for album in self.albums:
+            if not album["title"].strip():
+                raise ValueError("An album is missing its title.")
+            if album.get("artwork") and not self.path(album["artwork"]).is_file():
+                raise ValueError(f"Missing artwork for {album['title']}.")
+        for song in self.songs:
+            title = song["title"].strip()
+            tracks = [song[k] for k in ("original", "back") if song.get(k)]
+            if not title or not song["artist"].strip() or not tracks:
+                raise ValueError("Each song needs a title, artist credit and at least one audio file.")
+            if song.get("albumId") and song["albumId"] not in albums:
+                raise ValueError(f"{title} refers to an unknown album.")
+            if any(not self.path(track["url"]).is_file() for track in tracks):
+                raise ValueError(f"Missing audio for {title}.")
+            cues = self.lyrics(song)
+            if cues and not song.get("ref"):
+                raise ValueError(f"Generate a reference for {title} to publish its lyrics.")
+            if song.get("ref"):
+                ref = load_json(self.path(song["ref"]))
+                back = song["back"]["duration"]
+                if (len(tracks) != 2 or not verified(ref["checks"])
+                        or ref["offset"] != song.get("offset")
+                        or abs(len(ref["pitch"]) * .04 - back) > .05):
+                    raise ValueError(f"Invalid karaoke reference for {title}. Generate it again.")
+                validate_cues(cues, back)
+
+    def preview(self, song):
+        """Build a local browser preview with both original and backing clocks."""
+        if not song.get("original") and not song.get("back"):
+            raise ValueError("Import an audio file first.")
+        cues = self.lyrics(song)
+        title = escape(song["title"])
+        players = []
+        for role, label in (("original", "Original"), ("back", "Instrumental")):
+            if track := song.get(role):
+                url = self.path(track["url"]).resolve().as_uri()
+                players.append(f'<p>{label} <audio id="{role}" controls preload="none" src="{url}"></audio></p>')
+        cue_data = json.dumps([row for row in cues if row[0] is not None and row[1] is not None], ensure_ascii=False).replace("<", "\\u003c")
+        offset = float(song.get("offset", 0))
+        preview = self.folder / "preview.html"
+        preview.parent.mkdir(parents=True, exist_ok=True)
+        preview.write_text(f'''<!doctype html><html lang="en"><meta charset="utf-8">
+<title>{title} · InvarBeat preview</title><h1 dir="auto">{title}</h1>
+{''.join(players)}<p id="lyric" dir="auto"></p><ol id="cues"></ol>
+<script>
+const cues = {cue_data};
+const players = [...document.querySelectorAll("audio")];
+let audio = document.getElementById("back") || players[0];
+const offset = {offset};
+const shift = player => player.id === "original" ? offset : 0;
+for (const player of players) {{
+  player.onplay = () => {{
+    audio = player;
+    for (const other of players) if (other !== player) other.pause();
+  }};
+  player.ontimeupdate = () => {{
+    if (player !== audio) return;
+    const time = audio.currentTime-shift(audio);
+    const cue = cues.find(([a,b]) => a <= time && time < b);
+    document.getElementById("lyric").textContent = cue?.[2] || "";
+  }};
+}}
+for (const [start, end, text] of cues) {{
+  const item = document.createElement("li");
+  const button = document.createElement("button");
+  button.dir = "auto";
+  button.textContent = start.toFixed(2) + " · " + text;
+  button.onclick = () => {{ audio.currentTime = Math.max(0, start+shift(audio)); }};
+  item.append(button);
+  document.getElementById("cues").append(item);
+}}
+</script></html>''', encoding="utf8")
+        return preview
+
+    def preview_album(self, album):
+        """Preview the saved album credit, optional cover, and assigned tracks locally."""
+        title, artist = escape(album["title"]), escape(album["artist"])
+        cover = ""
+        if album.get("artwork"):
+            url = self.path(album["artwork"]).resolve().as_uri()
+            cover = f'<img width="240" src="{url}" alt="Album artwork">'
+        tracks = "".join(
+            f'<li dir="auto">{escape(song["title"])} · {escape(song["artist"])}</li>'
+            for song in self.songs if song.get("albumId") == album["id"]
+        )
+        preview = self.folder / "album-preview.html"
+        preview.parent.mkdir(parents=True, exist_ok=True)
+        preview.write_text(
+            f'<!doctype html><html lang="en"><meta charset="utf-8"><title>{title}</title>'
+            f'<h1 dir="auto">{title}</h1><p dir="auto">{artist}</p>{cover}<ol>{tracks}</ol></html>',
+            encoding="utf8",
+        )
+        return preview
+
+    @staticmethod
+    def assets(albums, songs):
+        """List exactly the assets these collections reference, deduplicated by URL."""
+        return {a["artwork"] for a in albums if a.get("artwork")} | {
+            url for song in songs for url in (
+                song.get("ref"), song.get("original", {}).get("url"), song.get("back", {}).get("url"),
+            ) if url
+        }
+
+    def release_files(self, version, date, note):
+        """Assemble the catalog and referenced changes. Old unshared files are removed."""
+        self.validate()
+        put = {
+            self.public / "catalog.json": self.songs,
+            self.public / "albums.json": self.albums,
+            self.public / "version.json": {"version": version, "releaseDate": date, "changelog": [note]},
+        }
+        current = self.assets(self.albums, self.songs)
+        previous = self.assets(*self.baseline)
+        remove = set()
+        for url in previous - current:
+            self.path(url, staged=True)  # Enforce the catalog path allowlist before deletion.
+            remove.add(self.public / url[1:])
+        for url in current:
+            source = self.path(url)
+            target = self.public / url[1:]
+            if source != target:
+                put[target] = source
+        for song in self.songs:
+            if song.get("ref") and song["id"] in self.cues:
+                ref_file = self.public / song["ref"][1:]
+                reference = load_json(self.path(song["ref"]))
+                reference["lines"] = self.cues[song["id"]]
+                put[ref_file] = reference
+                correction = Path("corrections") / (song["id"] + ".json")
+                data = load_json(correction) if correction.exists() else {}
+                put[correction] = {**data, "lines": reference["lines"]}
+        for song in self.baseline[1]:
+            if song.get("ref") in previous - current:
+                remove.add(Path("corrections") / (song["id"] + ".json"))
+        return put, remove
+
+    def publish(self, version, date, note):
+        """Publish the confirmed draft through a clean, up-to-date private main."""
+        if self.baseline != [load_json(self.public / name) for name in ("albums.json", "catalog.json")]:
+            raise ValueError("The checkout's catalog changed. Reopen the draft before publishing.")
+        if git("status", "--porcelain") or git("branch", "--show-current") != "main":
+            raise ValueError("Publish from a clean main checkout. Commit or stash your other changes first.")
+        git("fetch", "origin", "main")
+        if git("rev-parse", "HEAD") != git("rev-parse", "origin/main"):
+            raise ValueError("Local main and origin/main must match before publishing.")
+        put, remove = self.release_files(version, date, note)
+        for file in (Path("package.json"), Path("package-lock.json")):
+            data = load_json(file)
+            data["version"] = version
+            if "" in data.get("packages", {}):
+                data["packages"][""]["version"] = version
+            put[file] = data
+        changelog = Path("CHANGELOG.md")
+        text = changelog.read_text(encoding="utf8")
+        put[changelog] = text.replace("# Changelog", f"# Changelog\n\n## {version} — {date}\n\n- {note}", 1).encode()
+        touched = sorted(set(put) | {path for path in remove if path.is_file()})
+        # The initial clean-tree check lets a failed build roll back exactly the release paths.
+        snapshots = {path: path.read_bytes() if path.is_file() else None for path in touched}
+        try:
+            for path, data in put.items():
+                if isinstance(data, Path):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(data, path)
+                elif isinstance(data, bytes):
+                    path.write_bytes(data)
+                else:
+                    write_json(path, data)
+            for path in remove:
+                path.unlink(missing_ok=True)
+            npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
+            if npm is None:
+                raise RuntimeError("npm is required for the production build.")
+            if subprocess.run([npm, "run", "build"]).returncode:
+                raise RuntimeError("Production build failed. See launcher output. The local release was rolled back.")
+            git("add", "-A", "--", *(str(path) for path in touched))
+            git("commit", "-m", f"Publish InvarBeat catalog v{version}")
+        except Exception:
+            subprocess.run(["git", "reset", "-q", "--", *map(str, touched)], check=False)
+            for path, before in snapshots.items():
+                if before is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    path.write_bytes(before)
+            raise
+        for url in self.assets(self.albums, self.songs):
+            self.path(url, staged=True).unlink(missing_ok=True)
+        self.baseline = deepcopy([self.albums, self.songs])
+        self.cues = {}
+        self.persist()
+        try:
+            git("push", "origin", "main")
+        except RuntimeError as exc:
+            raise RuntimeError("The local release was committed, but the push failed. Resolve Git in your terminal and run git push origin main.") from exc
+        return git("rev-parse", "--short", "HEAD")

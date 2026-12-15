@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — 2026-12-15
+
+- Save and export unfinished takes without affecting full-song personal bests.
+- Organize existing tracks by album and support singles.
+- Add a local album and song manager with confirmed Git publishing.
+
 ## 1.2.2 — 2026-12-15
 
 - Replaced automatic captions with the supplied original lyrics for all 11 karaoke songs and retimed them to the backing tracks.

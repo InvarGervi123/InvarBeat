@@ -6,12 +6,20 @@ export interface Track {
   url: string;
   duration: number;
 }
+/** Collection metadata is independent of the credits on individual tracks. */
+export interface Album {
+  id: string;
+  title: string;
+  artist: string;
+  artwork?: string;
+}
 /** Missing reference means listen-only, even if two files are present. */
 export interface Song {
   id: string;
   title: string;
   artist: string;
   art: number;
+  albumId?: string;
   original?: Track;
   back?: Track;
   ref?: string;
@@ -31,12 +39,13 @@ export interface Grade {
   duration: number;
   score: number;
 }
-/** A completed take, including whether it set a record at the time. */
+/** A saved take. Legacy entries without an early stop are full takes. */
 export interface Take extends Grade {
   id: string;
   date: string;
   record: boolean;
   scoringVersion?: number;
+  stoppedAt?: number;
 }
 /** Read preferences safely when storage is blocked or corrupted. */
 export function read<T>(key: string, fallback: T): T {
@@ -57,8 +66,9 @@ export function save(key: string, value: unknown) {
 }
 /** Return undefined for unplayed tracks. A genuine zero is a valid record. */
 export function best(history: Take[], id: string) {
-  return history.filter((t) => t.id === id).sort((a, b) => b.score - a.score)[0]
-    ?.score;
+  return history
+    .filter((t) => t.id === id && t.stoppedAt === undefined)
+    .sort((a, b) => b.score - a.score)[0]?.score;
 }
 /** Compare monotonic three-part releases. Ignore rollbacks and malformed versions. */
 export function newer(next: string, current: string) {

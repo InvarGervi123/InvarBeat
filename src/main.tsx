@@ -15,6 +15,7 @@ import "@fontsource-variable/outfit";
 import "@fontsource-variable/heebo";
 import "./style.css";
 import {
+  type Album,
   type Song,
   type Take,
   type Grade,
@@ -46,11 +47,13 @@ function usePreference<T>(key: string, fallback: T): [T, (value: T) => void] {
     },
   ];
 }
-/** Route changes unmount media owners. Only completed takes reach persistent storage. */
+/** Route changes unmount media owners. Only saved takes reach persistent storage. */
 function App() {
   const [page, route] = useState<Page>("home"),
     [songs, catalog] = useState<Song[]>([]),
-    [failed, fail] = useState(false);
+    [albums, setAlbums] = useState<Album[]>([]),
+    [failed, fail] = useState(false),
+    [catalogReady, setCatalogReady] = useState(false);
   const [selected, select] = useState<Song>(),
     [take, result] = useState<Take>();
   const [capture, setCapture] = useState<CapturedTake | null>();
@@ -72,10 +75,15 @@ function App() {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [hebrew, dark]);
   useEffect(() => {
+    void fetch("/albums.json", { cache: "no-cache" })
+      .then((response) => (response.ok ? response.json() : []))
+      .then(setAlbums)
+      .catch(() => {});
     fetch("/catalog.json", { cache: "no-cache" })
       .then((r) => r.json())
       .then((data: Song[]) => {
         catalog(data);
+        setCatalogReady(true);
         const linked = data.find(
           (s) => s.id === new URLSearchParams(location.search).get("song"),
         );
@@ -98,7 +106,11 @@ function App() {
     open(true);
   }
   /** Compare with prior takes before inserting the newest result. */
-  function finish(grade: Grade, recording: CapturedTake | null) {
+  function finish(
+    grade: Grade,
+    recording: CapturedTake | null,
+    stoppedAt?: number,
+  ) {
     setCapture(recording);
     const id = selected!.id;
     const comparable = history.filter(
@@ -109,7 +121,9 @@ function App() {
       id,
       date: new Date().toISOString(),
       scoringVersion: SCORING_VERSION,
-      record: grade.score > (best(comparable, id) ?? 0),
+      stoppedAt,
+      record:
+        stoppedAt === undefined && grade.score > (best(comparable, id) ?? 0),
     };
     const next = [value, ...history];
     update(next);
@@ -209,7 +223,13 @@ function App() {
           </>
         )}
         {page === "library" && (
-          <Library songs={songs} t={t} history={history} open={pick} />
+          <Library
+            albums={albums}
+            songs={songs}
+            t={t}
+            history={history}
+            open={pick}
+          />
         )}
         {page === "records" && (
           <Records
@@ -285,6 +305,7 @@ function App() {
       {modal && selected && (
         <Detail
           song={selected}
+          album={albums.find((album) => album.id === selected.albumId)}
           pb={best(
             history.filter((take) => take.scoringVersion === SCORING_VERSION),
             selected.id,
@@ -299,7 +320,7 @@ function App() {
       )}
       <Updates
         busy={
-          !songs.length ||
+          !catalogReady ||
           page === "settings" ||
           page === "game" ||
           modal ||

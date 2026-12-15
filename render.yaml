@@ -2,6 +2,8 @@ services:
   - type: web
     name: invarbeat
     runtime: static
+    branch: main
+    autoDeployTrigger: commit
     buildCommand: npm ci && npm run build
     staticPublishPath: ./dist
     envVars:
@@ -42,3 +44,6 @@ services:
       - path: /songs/*.mp3
         name: Cache-Control
         value: public, max-age=31536000, immutable
+      - path: /albums.json
+        name: Cache-Control
+        value: no-cache

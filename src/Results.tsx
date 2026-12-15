@@ -73,9 +73,12 @@ export function Results({
       links.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [capture, song.back]);
-  const badge = take.record
-    ? t("New personal best!", "שיא אישי חדש!")
-    : t("Performance", "ביצוע");
+  const badge =
+    take.stoppedAt !== undefined
+      ? t("Incomplete performance", "ביצוע לא הושלם")
+      : take.record
+        ? t("New personal best!", "שיא אישי חדש!")
+        : t("Performance", "ביצוע");
   const metrics = [
     t("Pitch", "גובה הצליל"),
     t("Timing", "תזמון"),
@@ -150,6 +153,7 @@ export function Results({
   return (
     <section className="result panel">
       <h1>{t("Your results", "התוצאות שלך")}</h1>
+      {take.stoppedAt !== undefined && <p>{badge}</p>}
       <canvas
         ref={canvas}
         width={1080}
