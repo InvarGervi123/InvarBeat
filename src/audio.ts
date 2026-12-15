@@ -26,6 +26,11 @@ export class Input {
     this.context.createMediaStreamSource(stream).connect(this.analyser);
     return stream.getAudioTracks()[0];
   }
+  /** Pitch describes the middle of the analyser window, before its newest sample. */
+  get windowCenterDelay() {
+    return (500 * this.samples.length) / this.context.sampleRate;
+  }
+
   /** Reuse the same buffer every frame to avoid garbage collection pauses. */
   pitch() {
     this.analyser.getFloatTimeDomainData(this.samples);

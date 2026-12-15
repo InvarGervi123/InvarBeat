@@ -1,6 +1,8 @@
 """Build static song assets from an immutable ZIP. No Python runs on the site."""
 
 import os
+import subprocess
+import tempfile
 import argparse, hashlib, io, json, re, zipfile
 from pathlib import Path
 import numpy as np
@@ -173,6 +175,20 @@ def analyze(v, b, device):
     )
 
 
+def review_pitch(vocal_file, backing_file, reference):
+    """Exclude frames where browser and offline estimators disagree on the melody."""
+    master, backing = (decode(p.read_bytes()) for p in (vocal_file, backing_file))
+    voice = isolate(master, backing, round(reference["offset"] * RATE))
+    with tempfile.TemporaryDirectory() as folder:
+        notes = Path(folder) / "notes.json"
+        notes.write_text(json.dumps(reference["pitch"]), encoding="utf8")
+        output = subprocess.check_output(
+            ["node", "scripts/review_pitch.mjs", str(notes)],
+            input=voice.astype("<f4").tobytes(),
+        )
+    return json.loads(output)
+
+
 def duration(data):
     """Count decoded samples because variable bitrate headers can misreport time."""
     audio, rate = sf.read(io.BytesIO(data), dtype='float32')
@@ -233,12 +249,21 @@ def run():
                 cache.write_text(json.dumps(ref))
             ref = json.loads(cache.read_text())
             if ref:
+                review = cache.with_suffix(".pitch-v4.json")
+                if not review.exists():
+                    review.write_text(json.dumps(review_pitch(*paths, ref)), encoding="utf8")
+                ref["pitch"] = json.loads(review.read_text(encoding="utf8"))
+                if sum(bool(note) for note in ref["pitch"]) < 25:
+                    print("insufficient verified melody", title)
+                    songs.append(song)
+                    continue
                 edit = Path("corrections") / (sid + ".json")
                 if edit.exists():
                     ref.update(json.loads(edit.read_text(encoding="utf-8-sig")))
                 ref["lines"] = [
                     [round(a, 2), round(b, 2), text] for a, b, text in ref["lines"]
                 ]
+                song["offset"] = ref["offset"]
                 song["ref"] = "/songs/" + sid + ".json"
                 Path("public" + song["ref"]).write_text(
                     json.dumps(ref, ensure_ascii=False, separators=(",", ":")),

@@ -39,7 +39,7 @@ test("rests, octave folding, latency and silent frames", () => {
     score.add(frame(0.04 * i + 0.125, 120), detect(tone(220), 48000));
   assert.equal(score.grade().score, 100);
   score.add(1, 60);
-  assert.equal(score.grade().score, 85);
+  assert.equal(score.grade().score, 77);
 });
 test("late onset and sustain", () => {
   const s = new PerformanceScore([60, 60, 60, 60]);
@@ -71,4 +71,18 @@ test("history round trip", () => {
     ]),
   );
   assert.equal(best(read("takes", []), "one"), 82);
+});
+
+test("voiced wrong notes earn no timing or sustain credit", () => {
+  const score = new PerformanceScore([0, 69, 69, 69, 0]);
+  assert.equal(score.recent(1), null);
+  for (let i = 1; i <= 3; i++)
+    score.add(i, detect(tone(440 * 2 ** (3 / 12)), 48000));
+  assert.equal(score.recent(4), 0);
+  assert.deepEqual(score.grade(), {
+    pitch: 0,
+    timing: 0,
+    duration: 0,
+    score: 0,
+  });
 });

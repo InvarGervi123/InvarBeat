@@ -15,6 +15,8 @@ export interface Song {
   original?: Track;
   back?: Track;
   ref?: string;
+  /** Original clock minus backing clock, in seconds. */
+  offset?: number;
 }
 /** MIDI samples every 40 ms, zero for rests. Lyrics use the backing track's clock. */
 export interface Reference {
@@ -34,6 +36,7 @@ export interface Take extends Grade {
   id: string;
   date: string;
   record: boolean;
+  scoringVersion?: number;
 }
 /** Read preferences safely when storage is blocked or corrupted. */
 export function read<T>(key: string, fallback: T): T {
@@ -71,7 +74,7 @@ export function detector(size: number) {
   d.minVolumeDecibels = -42;
   return (samples: Float32Array, rate: number) => {
     const [hz, clarity] = d.findPitch(samples, rate);
-    return hz >= 70 && hz < 1100 && clarity >= 0.9
+    return hz >= 70 && hz < 1100 && clarity >= 0.75
       ? 69 + 12 * Math.log2(hz / 440)
       : 0;
   };
@@ -80,32 +83,53 @@ export function detector(size: number) {
 export function frame(seconds: number, latency: number) {
   return Math.floor((seconds - latency / 1000) / 0.04);
 }
-/** Fold differences into the nearest octave. A quarter-tone is fully in tune, two semitones miss. */
+/** Fold differences into the nearest octave. Half a semitone receives full credit, and credit reaches zero at 1.25 semitones. */
 function affinity(a: number, b: number) {
   const delta = Math.abs(a - b) % 12;
-  return Math.max(0, Math.min(1, (2 - Math.min(delta, 12 - delta)) / 1.5));
+  return Math.max(0, Math.min(1, (1.25 - Math.min(delta, 12 - delta)) / 0.75));
 }
-/** One vote per backing frame regardless of display refresh rate. Unobserved frames
- * remain misses. Timing measures first voiced attack per note, duration its voiced
- * coverage. A wrong but periodic note can earn rhythm credit, silence earns none. */
+/** Distinguishes comparable takes while retaining older history. */
+export const SCORING_VERSION = 2;
+
+/** One pitch observation per 40 ms of audio. Rests are excluded. Timing and
+ * sustain credit require a matching pitch, so a held wrong note earns zero. */
 export class PerformanceScore {
-  private heard: Float32Array;
+  private matches: Float32Array;
   private notes: number[];
   constructor(notes: number[]) {
     this.notes = notes;
-    this.heard = new Float32Array(notes.length);
+    this.matches = new Float32Array(notes.length);
   }
-  /** Keep the latest voiced observation within a frame. Never fill missed frames. */
+
+  /** Map the measured pitch to fractional credit at this exact reference frame. */
   add(index: number, midi: number) {
-    if (this.notes[index] && midi) this.heard[index] = midi;
+    if (this.notes[index])
+      this.matches[index] = midi ? affinity(midi, this.notes[index]) : 0;
   }
-  /** Grade only elapsed frames for live feedback and the whole reference at song end. */
+
+  /** Recent pitch accuracy over voiced reference frames in the latest second. */
+  recent(end: number) {
+    let credit = 0,
+      frames = 0;
+    for (
+      let i = Math.max(0, end - 25);
+      i < Math.min(end, this.notes.length);
+      i++
+    ) {
+      if (this.notes[i]) {
+        credit += this.matches[i];
+        frames++;
+      }
+    }
+    return frames ? Math.round((100 * credit) / frames) : null;
+  }
+
+  /** Grade the elapsed prefix for the HUD or the complete reference at song end. */
   grade(end = this.notes.length): Grade {
-    let sum = 0,
-      total = 0,
+    let credit = 0,
+      frames = 0,
       attacks = 0,
-      count = 0,
-      coverage = 0;
+      count = 0;
     const limit = Math.min(end, this.notes.length);
     for (let i = 0; i < limit;) {
       const n = this.notes[i];
@@ -114,27 +138,40 @@ export class PerformanceScore {
         continue;
       }
       const first = i;
-      let voiced = 0;
+      let attack = 0;
       while (i < limit && this.notes[i] === n) {
-        const actual = this.heard[i];
-        if (actual) {
-          if (!voiced) attacks += Math.max(0, 1 - (i - first) / 5);
-          voiced++;
-          sum += affinity(actual, n);
-        }
-        total++;
+        const match = this.matches[i];
+        // Use the strongest early match. One partial transient cannot lock in a bad onset.
+        attack = Math.max(attack, match * Math.max(0, 1 - (i - first) / 5));
+        credit += match;
+        frames++;
         i++;
       }
-      coverage += voiced / (i - first);
+      attacks += attack;
       count++;
     }
-    const pitch = Math.round((100 * sum) / (total || 1)),
-      timing = Math.round((100 * attacks) / (count || 1)),
-      duration = Math.round((100 * coverage) / (count || 1));
+    const pitch = (100 * credit) / (frames || 1);
+    const timing = (100 * attacks) / (count || 1);
+    // Duration measures time in tune rather than just time with any periodic input.
+    // Normalize by note length first so one long hold cannot hide missed short notes.
+    let sustain = 0;
+    for (let i = 0; i < limit;) {
+      const note = this.notes[i];
+      if (!note) {
+        i++;
+        continue;
+      }
+      const first = i;
+      let held = 0;
+      while (i < limit && this.notes[i] === note)
+        held += Number(this.matches[i++] >= 0.5);
+      sustain += held / (i - first);
+    }
+    const duration = (100 * sustain) / (count || 1);
     return {
-      pitch,
-      timing,
-      duration,
+      pitch: Math.round(pitch),
+      timing: Math.round(timing),
+      duration: Math.round(duration),
       score: Math.round(0.6 * pitch + 0.3 * timing + 0.1 * duration),
     };
   }
