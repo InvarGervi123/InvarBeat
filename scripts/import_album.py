@@ -175,12 +175,8 @@ def analyze(v, b, device):
 
 def duration(data):
     """Count decoded samples because variable bitrate headers can misreport time."""
-    with sf.SoundFile(io.BytesIO(data)) as audio:
-        return round(
-            sum(len(chunk) for chunk in audio.blocks(blocksize=65536, dtype="float32"))
-            / audio.samplerate,
-            3,
-        )
+    audio, rate = sf.read(io.BytesIO(data), dtype='float32')
+    return round(len(audio) / rate, 3)
 
 
 def run():

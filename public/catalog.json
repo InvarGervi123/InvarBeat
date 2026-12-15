@@ -7,12 +7,12 @@
     "back": {
       "name": "MY NAME IS YOAV קריוקי.MP3",
       "url": "/songs/629c70ded311f4ad.mp3",
-      "duration": 176.526
+      "duration": 176.118
     },
     "original": {
       "name": "Yam I Am Unfiltered - My Name Is Yoav.mp3",
       "url": "/songs/de1023a1883eb7bf.mp3",
-      "duration": 176.407
+      "duration": 176.248
     },
     "ref": "/songs/871b19eb9f0c.json"
   },
@@ -24,12 +24,12 @@
     "back": {
       "name": "SUNNY קריוקי.MP3",
       "url": "/songs/08e24a6d9c699142.mp3",
-      "duration": 237.348
+      "duration": 236.8
     },
     "original": {
       "name": "Yam I Am Unfiltered - סאני.mp3",
       "url": "/songs/f106b6db5ebb8678.mp3",
-      "duration": 237.17
+      "duration": 236.957
     },
     "ref": "/songs/8bc2baf2621b.json"
   },
@@ -41,12 +41,12 @@
     "back": {
       "name": "איירון ביצה קריוקי.MP3",
       "url": "/songs/0021800877360048.mp3",
-      "duration": 130.314
+      "duration": 130.011
     },
     "original": {
       "name": "Yam I Am Unfiltered - איירון-ביצה.mp3",
       "url": "/songs/4828ede5978e15a1.mp3",
-      "duration": 130.264
+      "duration": 130.142
     },
     "ref": "/songs/612eb329f14c.json"
   },
@@ -58,12 +58,12 @@
     "back": {
       "name": "נוסע ברכבי קריוקי.MP3",
       "url": "/songs/f0b71389d4f7da7c.mp3",
-      "duration": 41.712
+      "duration": 41.613
     },
     "original": {
       "name": "Yam I Am Unfiltered - נוסע ברכבי.mp3",
       "url": "/songs/20c9dec86e39ddcb.mp3",
-      "duration": 42.13
+      "duration": 42.083
     },
     "ref": "/songs/f7977cf48f93.json"
   },
@@ -75,12 +75,12 @@
     "back": {
       "name": "בואי תמי קריוקי.MP3",
       "url": "/songs/2763fcfb399d95d9.mp3",
-      "duration": 184.773
+      "duration": 184.346
     },
     "original": {
       "name": "Yam I Am Unfiltered - בואי תמי.mp3",
       "url": "/songs/6031980b7f68055d.mp3",
-      "duration": 184.463
+      "duration": 184.294
     },
     "ref": "/songs/4f4a84b97183.json"
   },
@@ -92,12 +92,12 @@
     "back": {
       "name": "ביזנס שפיכי קריוקי.MP3",
       "url": "/songs/f5cec1c84e48b298.mp3",
-      "duration": 234.578
+      "duration": 234.031
     },
     "original": {
       "name": "Yam I Am Unfiltered - ביזנס שפיכי.mp3",
       "url": "/songs/4c2492638f346148.mp3",
-      "duration": 234.396
+      "duration": 234.188
     },
     "ref": "/songs/a80def4cbe90.json"
   },
@@ -109,12 +109,12 @@
     "back": {
       "name": "ים השמן קריוקי.MP3",
       "url": "/songs/c0eb4ed7c20091a1.mp3",
-      "duration": 33.261
+      "duration": 33.176
     },
     "original": {
       "name": "Yam I Am Unfiltered - ים השמן.mp3",
       "url": "/songs/2fe41e3e93159f44.mp3",
-      "duration": 44.953
+      "duration": 44.904
     },
     "ref": "/songs/cc7d6a60dd98.json"
   },
@@ -126,12 +126,12 @@
     "back": {
       "name": "ישנם בנים קריוקי.MP3",
       "url": "/songs/1ef50cce4428f236.mp3",
-      "duration": 58.704
+      "duration": 58.567
     },
     "original": {
       "name": "Yam I Am Unfiltered - ישנם בנים.mp3",
       "url": "/songs/269ceee07846bdef.mp3",
-      "duration": 59.202
+      "duration": 59.141
     },
     "ref": "/songs/a0e05155bffb.json"
   },
@@ -143,12 +143,12 @@
     "back": {
       "name": "לשנוא את הגבר קריוקי.MP3",
       "url": "/songs/638fb27e5eedf73a.mp3",
-      "duration": 321.682
+      "duration": 320.94
     },
     "original": {
       "name": "Yam I Am Unfiltered - לשנוא את הגבר.mp3",
       "url": "/songs/ecb508352747d5d7.mp3",
-      "duration": 321.381
+      "duration": 321.097
     },
     "ref": "/songs/0bbdf5ba61ae.json"
   },
@@ -160,12 +160,12 @@
     "back": {
       "name": "TOXIC קריוקי.MP3",
       "url": "/songs/04940366c0a6858c.mp3",
-      "duration": 197.687
+      "duration": 197.224
     },
     "original": {
       "name": "Yam I Am Unfiltered - INVAR.mp3",
       "url": "/songs/e39aba142422b7ad.mp3",
-      "duration": 197.532
+      "duration": 197.355
     },
     "ref": "/songs/cac729832e48.json"
   },
@@ -177,12 +177,12 @@
     "back": {
       "name": "שיר האלפבית קריוקי.MP3",
       "url": "/songs/6cf7ce6deb90717e.mp3",
-      "duration": 124.868
+      "duration": 124.578
     },
     "original": {
       "name": "Yam I Am Unfiltered - שיר האלפבית.mp3",
       "url": "/songs/cefd1ecaf7d1a919.mp3",
-      "duration": 147.049
+      "duration": 146.913
     },
     "ref": "/songs/511c0693297d.json"
   }
