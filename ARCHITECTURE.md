@@ -26,23 +26,25 @@ The importer reads ZIP members in memory. It writes only digest-based filenames,
 
 Each reference stores three [lag in samples, strength] checks and a signed offset in seconds. Original time equals backing time plus offset. The importer crops or pads the original once, so the game must never apply the offset again. INVAR uses TOXIC with +1144 samples (+71.5 ms). Two longer intros measured +186744 and +356343 samples.
 
-To estimate vocals from a full mix, the importer measures relative gain in energetic backing bins and attenuates the corresponding short-time Fourier magnitudes. It preserves phase, then inverts the transform. This is approximate. Reverb, harmonies and arrangement differences can leave residual instruments or remove some singing. Praat autocorrelation selects periodic frames. The pitch array contains integer MIDI every 40 ms with zero for unvoiced samples. A minimum of 25 voiced frames gates game availability. Local Whisper word timings become [start, end, text] cues on the same backing timeline. Manual corrections take precedence.
+To estimate vocals from a full mix, the importer measures relative gain in energetic backing bins and attenuates the corresponding short-time Fourier magnitudes. It preserves phase, then inverts the transform. This is approximate. Reverb, harmonies and arrangement differences can leave residual instruments or remove some singing. Praat autocorrelation selects periodic frames. The pitch array contains integer MIDI every 40 ms with zero for unvoiced samples. A minimum of 25 voiced frames gates game availability. Local Whisper word timings become [start, end, text] cues on the same backing timeline. Manual corrections take precedence. Preview edits are stored per song on the current device. They can be exported in the importer format.
 
-## Real-time scoring
+## Playback and scoring
 
-Pitchy analyzes a rolling 2048-sample time-domain buffer. The microphone graph has no connection to the speakers. A level below −42 dB, clarity below 0.90 or frequency outside 70–1100 Hz yields no observation. MIDI equals 69 + 12 log2(Hz / 440). Doubling frequency adds 12, which makes octave folding a modulo operation.
+The detail dialog keeps two media elements. Both start with preload disabled. Playing one prepares the other. The outgoing mix stays audible while the target loads and seeks. At handover read the outgoing position again, convert it using the song offset, clamp to the destination duration and carry volume, mute and playing state. Media seeking, buffering and browser autoplay policy still affect the handover. Parts of an extended intro have no equivalent in the backing, so those positions map to its beginning.
 
-The media element supplies elapsed seconds. Animation frames only schedule work. The input index is floor((elapsed − latencyMs / 1000) / 0.04). The player hears an output event before their input reaches the analyser. Subtracting the estimated round trip associates delayed observations with the earlier reference. Calibration takes the median of three measured pulses when the spread is at most 60 ms. Headsets require manual adjustment. The default 80 ms is a starting estimate. Neither calibration nor score processing can distinguish a singer from all other pitched sound. Wear headphones while playing.
+Praat proposes melody on the instrumental timeline. The preprocessing filter uses Pitchy to check that the pitch class agrees within 75 cents at the frame center and on nearby windows. Disputed frames become unscored. This trades some coverage for confidence and does not remove all contamination from the original mix.
 
-A note is a consecutive run of identical nonzero MIDI frames. Rest frames contribute nothing. The first observed periodic sample per processed frame is stored. Skipped reference frames count as misses. For the live display the algorithm grades only the elapsed prefix. Final grading includes the full reference.
+The analyser uses a rolling 2048-sample buffer with no output to speakers. Pitchy rejects low-level or weakly periodic samples. The media clock selects a corresponding reference frame after subtracting calibrated speaker-to-mic delay and half the analyser window. Reference timestamps are already aligned to the instrumental. Applying the original mix offset again would shift scoring. Background tabs pause the game. Use headphones to limit pitched backing bleed.
+
+The recent pitch number is mean pitch credit over eligible reference frames in the trailing second. It displays a dash when that window has no scorable melody. The cumulative score grades the elapsed prefix. A missed or unvoiced frame among scorable frames earns zero. The final score uses the same weighting over the complete reference.
 
 | Metric | Weight | Calculation |
 | --- | --- | --- |
-| Pitch | 60% | Average voiced-reference frame credit. Nearest octave distance up to 0.25 semitones earns full credit. Credit falls linearly to zero at 2 semitones. Missing frames earn zero. |
-| Timing | 30% | Mean note attack credit. The first periodic observation at note onset earns 1, decreasing by 0.2 per frame to zero at 200 ms. No attack earns zero. |
-| Duration | 10% | Mean across notes of voiced observations divided by expected frames. |
+| Pitch | 60% | Average per-frame credit. Octave-folded error up to 50 cents earns full credit, then decreases linearly to zero at 125 cents. |
+| Timing | 30% | Mean per-note attack credit. Take the best pitch match weighted by how early it lands in each consecutive equal-pitch run. The attack weight falls to zero after 200 ms. |
+| Duration | 10% | Mean per-note fraction of frames receiving at least half pitch credit. |
 
-Each component is rounded to a percentage, then the weighted sum is rounded. A sustained off-key tone can earn rhythm credit. This is a local practice score, without lyric recognition or anti-cheat guarantees. No random score or browser test fixture is present in the production runtime.
+Source-matched replay checks exercise real aligned vocal estimates, with analysis windows shifted 10 ms from the reference center. These checks also cover 200 ms late, compensated, six semitones off, broadband noise and silence. They do not reproduce a physical microphone or prove the reference follows the intended singer in every section.
 
 ## Persistence, sharing and updates
 

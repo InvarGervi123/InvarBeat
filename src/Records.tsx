@@ -1,9 +1,9 @@
 /** Local-only history with per-song summaries and replayable result cards. */
 import { useState } from "react";
 import { Trophy, ChevronRight } from "lucide-react";
-import type { Song, Take } from "./core";
+import { SCORING_VERSION, type Song, type Take } from "./core";
 import type { Translate } from "./Results";
-import { cover } from "./Library";
+
 /** Derive statistics from completed takes so filtering never changes stored records. */
 export function Records({
   t,
@@ -25,7 +25,9 @@ export function Records({
     .sort((a, b) =>
       sort === "date" ? b.date.localeCompare(a.date) : b.score - a.score,
     );
-  const scores = rows.map((r) => r.score);
+  const scores = rows
+    .filter((r) => r.scoringVersion === SCORING_VERSION)
+    .map((r) => r.score);
   return (
     <>
       <h1>{t("Personal records", "שיאים אישיים")}</h1>
@@ -54,19 +56,19 @@ export function Records({
       <div className="stats">
         {[
           t("Performances", "ביצועים"),
-          t("Best score", "שיא"),
-          t("Average", "ממוצע"),
+          t("Current best", "שיא בשיטה הנוכחית"),
+          t("Current average", "ממוצע בשיטה הנוכחית"),
         ].map((a, i) => (
           <div className="panel" key={a}>
             {a}
             <h2>
               {i === 0
                 ? rows.length
-                : rows.length
+                : scores.length
                   ? (i === 1
                       ? Math.max(...scores)
                       : Math.round(
-                          scores.reduce((a, b) => a + b, 0) / rows.length,
+                          scores.reduce((a, b) => a + b, 0) / scores.length,
                         )) + "%"
                   : "—"}
             </h2>
@@ -91,10 +93,16 @@ export function Records({
             disabled={!song}
             onClick={() => show(h)}
           >
-            {song && <img alt="" src={cover(song)} />}
+            <span className="record-icon">
+              <Trophy />
+            </span>
             <span>
               <b dir="auto">{song?.title || h.id}</b>
-              <em>{new Date(h.date).toLocaleString(t("en", "he"))}</em>
+              <em>
+                {new Date(h.date).toLocaleString(t("en", "he"))}
+                {h.scoringVersion !== SCORING_VERSION &&
+                  " · " + t("Previous scoring", "שיטת ניקוד קודמת")}
+              </em>
             </span>
             {h.record && <Trophy />}
             {h.score}%<ChevronRight />

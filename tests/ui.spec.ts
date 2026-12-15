@@ -32,7 +32,11 @@ test("responsive library, RTL, aliases, streams and downloads", async ({
     await page.getByText(variant, { exact: true }).click();
     await page.getByLabel("Play", { exact: true }).click();
     await expect
-      .poll(() => page.locator("audio").evaluate((a) => a.currentTime))
+      .poll(() =>
+        page
+          .locator('dialog audio[data-active="true"]')
+          .evaluate((a) => a.currentTime),
+      )
       .toBeGreaterThan(0.05);
     await page.getByLabel("Pause", { exact: true }).click();
     const download = page.waitForEvent("download");
@@ -95,7 +99,7 @@ test("update waits for play to end and only notifies once", async ({
   page,
 }) => {
   await page.route("**/version.json?*", (r) =>
-    r.fulfill({ json: { version: "1.1.0" } }),
+    r.fulfill({ json: { version: "1.2.0" } }),
   );
   await page.goto("/?song=" + songs[1].id);
   await page.getByText("Start karaoke").click();
@@ -103,10 +107,74 @@ test("update waits for play to end and only notifies once", async ({
   await expect(page.locator(".game")).toBeVisible();
   await expect(page.locator("aside")).toHaveCount(0);
   await page.getByText("Exit").click();
-  await expect(page.locator("aside")).toContainText("1.1.0");
+  await expect(page.locator("aside")).toContainText("1.2.0");
   await page.waitForEvent("load", { timeout: 9000 });
   await expect(page.locator("aside")).toHaveCount(0);
   expect(
     await page.evaluate(() => localStorage.getItem("ib.reloaded")),
-  ).toContain("1.1.0");
+  ).toContain("1.2.0");
+});
+
+test("switch mixes on the aligned clock while playing and paused", async ({
+  page,
+}) => {
+  const song = songs.find((song) => song.offset > 22);
+  await page.goto("/?song=" + song.id);
+  const active = page.locator('dialog audio[data-active="true"]');
+  await page.getByLabel("Play", { exact: true }).click();
+  await expect
+    .poll(() => active.evaluate((a) => a.currentTime))
+    .toBeGreaterThan(0.1);
+  await active.evaluate((a, time) => (a.currentTime = time), song.offset + 35);
+  await page.getByLabel("Volume").fill(".37");
+  await page.getByText("Instrumental", { exact: true }).click();
+  await expect(page.getByText("Instrumental", { exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  let state = await active.evaluate((a) => ({
+    time: a.currentTime,
+    paused: a.paused,
+    volume: a.volume,
+  }));
+  expect(state.time).toBeGreaterThanOrEqual(34.8);
+  expect(state.time).toBeLessThan(37);
+  expect(state.paused).toBe(false);
+  expect(state.volume).toBeCloseTo(0.37);
+  await page.getByLabel("Pause", { exact: true }).click();
+  const position = await active.evaluate((a) => a.currentTime);
+  await page.getByText("Original", { exact: true }).click();
+  await expect(page.getByText("Original", { exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  state = await active.evaluate((a) => ({
+    time: a.currentTime,
+    paused: a.paused,
+    volume: a.volume,
+  }));
+  expect(state.time).toBeCloseTo(position + song.offset, 1);
+  expect(state.paused).toBe(true);
+  expect(state.volume).toBeCloseTo(0.37);
+});
+
+test("edit and export a Hebrew cue without changing the shipped lyrics", async ({
+  page,
+}) => {
+  await page.goto("/?song=cc7d6a60dd98");
+  await page.getByRole("button", { name: "Edit lyrics" }).click();
+  await page.getByLabel("Lyrics", { exact: true }).first().fill("תיקון לבדיקה");
+  await page.getByText("Save on device").click();
+  await expect(page.getByText("Saved on this device.")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByText("Export corrections").click();
+  const correction = JSON.parse(
+    readFileSync(await (await download).path(), "utf8"),
+  );
+  expect(correction.lines[0][2]).toBe("תיקון לבדיקה");
+  await page.reload();
+  await page.getByRole("button", { name: "Edit lyrics" }).click();
+  await expect(page.getByLabel("Lyrics", { exact: true }).first()).toHaveValue(
+    "תיקון לבדיקה",
+  );
 });

@@ -5,6 +5,7 @@ import { Input } from "./audio";
 import {
   PerformanceScore,
   frame,
+  read,
   type Song,
   type Reference,
   type Grade,
@@ -33,7 +34,7 @@ function chart(
   for (let j = -40; j < 110; j++) {
     const n = notes[i + j];
     if (n) {
-      c.fillStyle = j < 0 ? "#a493ec" : "#f9ff65";
+      c.fillStyle = j < 0 ? "#59827b" : "#85e0bd";
       c.fillRect((j + 40) * 8, y(n) - 5, 9, 10);
     }
   }
@@ -41,7 +42,7 @@ function chart(
   c.fillRect(320, 0, 3, h);
   if (midi) {
     const note = notes[i] || 60;
-    c.fillStyle = "#53ffdf";
+    c.fillStyle = "#ffffff";
     c.beginPath();
     c.arc(
       320,
@@ -77,7 +78,8 @@ export function Game({
     >("ready");
   const [error, msg] = useState(""),
     [time, tick] = useState(0),
-    [accuracy, rate] = useState(0);
+    [accuracy, rate] = useState<number | null>(null),
+    [cumulative, setCumulative] = useState<number | null>(null);
   function fail(message: string) {
     input.current?.close();
     audio.current?.pause();
@@ -126,7 +128,7 @@ export function Game({
       }).then((r) => r.json());
       if (!data.pitch?.length || !Array.isArray(data.lines)) throw Error();
       if (!audio.current || input.current !== mic) return;
-      setRef(data);
+      setRef({ ...data, lines: read("lyrics." + song.id, data.lines) });
       score.current = new PerformanceScore(data.pitch);
       audio.current.src = song.back!.url;
       await resume();
@@ -151,20 +153,32 @@ export function Game({
   useEffect(() => {
     if (mode !== "playing" || !ref) return;
     let id = 0,
-      last = -1;
+      last = -Infinity,
+      nextScoreUpdate = 0;
+    const firstNote = ref.pitch.findIndex(Boolean);
     // Background tabs can throttle animation frames. Pause on hide and use
     // media time after resume so stalls never manufacture extra samples.
     const loop = () => {
       const a = audio.current!;
       if (!a.paused && a.readyState >= 3) {
-        const i = frame(a.currentTime, latency);
+        const i = frame(
+          a.currentTime,
+          latency + input.current!.windowCenterDelay,
+        );
         if (i !== last) {
+          if (i < last) nextScoreUpdate = 0;
           last = i;
           const n = input.current!.pitch();
           score.current!.add(i, n);
           chart(canvas.current!, ref.pitch, i, n);
           tick(a.currentTime);
-          rate(score.current!.grade(i + 1).score);
+          if (a.currentTime >= nextScoreUpdate) {
+            nextScoreUpdate = a.currentTime + 0.16;
+            rate(score.current!.recent(i + 1));
+            const graded =
+              i >= firstNote ? score.current!.grade(i + 1).score : null;
+            setCumulative(graded);
+          }
         }
       }
       id = requestAnimationFrame(loop);
@@ -237,16 +251,23 @@ export function Game({
         </>
       ) : (
         <>
-          <p>
-            {t("Live accuracy", "דיוק בזמן אמת")} · {accuracy}%
-          </p>
+          <dl className="score-strip">
+            <div>
+              <dt>{t("Recent pitch", "דיוק בצלילים האחרונים")}</dt>
+              <dd>{accuracy === null ? "—" : accuracy + "%"}</dd>
+            </div>
+            <div>
+              <dt>{t("Score so far", "ציון מצטבר")}</dt>
+              <dd>{cumulative === null ? "—" : cumulative + "%"}</dd>
+            </div>
+          </dl>
           <canvas
             width={1200}
             height={340}
             ref={canvas}
             aria-label={t(
-              "Yellow melody and mint player pitch",
-              "מנגינה בצהוב וגובה הקול בירוק",
+              "Reference melody and live player pitch",
+              "מנגינת הייחוס וגובה הצליל בזמן אמת",
             )}
           />
           <div className="lyrics">
@@ -287,7 +308,8 @@ export function Game({
                 audio.current!.currentTime = 0;
                 score.current = new PerformanceScore(ref!.pitch);
                 tick(0);
-                rate(0);
+                rate(null);
+                setCumulative(null);
                 void resume();
               }}
             >

@@ -10,18 +10,19 @@ import {
   Sun,
   Moon,
   Globe2,
-  Mic,
-  Shuffle,
-  ArrowRight,
-  Zap,
-  Music2,
-  AudioLines,
-  Headphones,
 } from "lucide-react";
 import "@fontsource-variable/outfit";
 import "@fontsource-variable/heebo";
 import "./style.css";
-import { type Song, type Take, type Grade, read, save, best } from "./core";
+import {
+  type Song,
+  type Take,
+  type Grade,
+  read,
+  save,
+  best,
+  SCORING_VERSION,
+} from "./core";
 import { Game } from "./Game";
 import { Library, Detail } from "./Library";
 import { Settings } from "./Settings";
@@ -96,11 +97,15 @@ function App() {
   /** Compare with prior takes before inserting the newest result. */
   function finish(grade: Grade) {
     const id = selected!.id;
+    const comparable = history.filter(
+      (take) => take.scoringVersion === SCORING_VERSION,
+    );
     const value = {
       ...grade,
       id,
       date: new Date().toISOString(),
-      record: grade.score > (best(history, id) ?? 0),
+      scoringVersion: SCORING_VERSION,
+      record: grade.score > (best(comparable, id) ?? 0),
     };
     const next = [value, ...history];
     update(next);
@@ -176,53 +181,20 @@ function App() {
         )}
         {page === "home" && (
           <>
-            <section className="hero">
-              <div className="copy">
-                <div className="eyebrow">
-                  <AudioLines />
-                  {t("KARAOKE STUDIO", "אולפן קריוקי")}
-                </div>
-                <h1>
-                  {t("Ready to sing", "מוכנים לשיר")}
-                  <span>?</span>
-                </h1>
+            <section className="home-title">
+              <div>
+                <h1>{t("Karaoke", "קריוקי")}</h1>
                 <p>
                   {t(
-                    "Pick a song, grab your mic and beat your best.",
-                    "בחרו שיר, קחו מיקרופון ושברו את השיא שלכם.",
+                    "Choose a track to listen or sing.",
+                    "בחרו שיר להאזנה או לשירה.",
                   )}
                 </p>
-                <div className="actions">
-                  <button className="yellow" onClick={library}>
-                    <Mic />
-                    {t("Start singing", "התחילו לשיר")}
-                  </button>
-                  <button
-                    className="outline"
-                    disabled={!available.length}
-                    onClick={() =>
-                      pick(
-                        available[Math.floor(Math.random() * available.length)],
-                      )
-                    }
-                  >
-                    <Shuffle />
-                    {t("Surprise me", "הפתיעו אותי")}
-                  </button>
-                </div>
               </div>
-              <img className="heroArt" src="/mic.webp" alt="" />
-            </section>
-            <div className="heading">
-              <h2>
-                <Zap fill="currentColor" />
-                {t("Quick picks", "בחירה מהירה")}
-              </h2>
-              <button onClick={library}>
-                {t("View all songs", "לכל השירים")}
-                <ArrowRight />
+              <button className="primary" onClick={library}>
+                {t("Browse all songs", "לכל השירים")}
               </button>
-            </div>
+            </section>
             <Library
               compact
               songs={available.slice(0, 5)}
@@ -230,50 +202,6 @@ function App() {
               history={history}
               open={pick}
             />
-            <div className="heading">
-              <h2>
-                <Music2 />
-                {t("How to play", "איך משחקים")}
-              </h2>
-            </div>
-            <div className="tips">
-              {(
-                [
-                  [
-                    Headphones,
-                    t("Pick a song", "בחרו שיר"),
-                    t(
-                      "Preview the vocals or backing track.",
-                      "האזינו למקור או לפלייבק.",
-                    ),
-                  ],
-                  [
-                    Mic,
-                    t("Sing along", "שירו יחד"),
-                    t(
-                      "Match your voice to the yellow notes.",
-                      "התאימו את הקול לתווים הצהובים.",
-                    ),
-                  ],
-                  [
-                    Trophy,
-                    t("Beat your best", "שברו שיא"),
-                    t(
-                      "Track your scores and share a result.",
-                      "עקבו אחר הציונים ושתפו תוצאה.",
-                    ),
-                  ],
-                ] as const
-              ).map(([Icon, title, desc]) => (
-                <div key={title}>
-                  <Icon />
-                  <span>
-                    <b>{title}</b>
-                    <em>{desc}</em>
-                  </span>
-                </div>
-              ))}
-            </div>
           </>
         )}
         {page === "library" && (
@@ -347,7 +275,10 @@ function App() {
       {modal && selected && (
         <Detail
           song={selected}
-          pb={best(history, selected.id)}
+          pb={best(
+            history.filter((take) => take.scoringVersion === SCORING_VERSION),
+            selected.id,
+          )}
           close={() => {
             open(false);
             window.history.replaceState(null, "", "/");

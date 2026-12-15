@@ -11,14 +11,12 @@ import {
   Play,
   Pause,
 } from "lucide-react";
-import { best, type Song, type Take } from "./core";
+import { SCORING_VERSION, best, type Song, type Take } from "./core";
+import { LyricsEditor } from "./LyricsEditor";
+import { switchMix } from "./mix";
 import { clock } from "./Game";
 import { copy, link, type Translate } from "./Results";
 
-/** The album art is independent of file names and language. */
-export function cover(song: Song) {
-  return song.art < 9 ? "/" + song.art + ".webp" : "/mic.webp";
-}
 /** Localized text matching includes the original filenames, including aliases. */
 export function Library({
   songs,
@@ -76,44 +74,43 @@ export function Library({
       {!matches.length && (
         <p>{t("No songs match your search.", "לא נמצאו שירים.")}</p>
       )}
-      <div className="grid">
-        {matches.map((s) => {
-          const pb = best(history, s.id);
+      <div className="song-list">
+        {matches.map((song) => {
+          const pb = best(
+            history.filter((take) => take.scoringVersion === SCORING_VERSION),
+            song.id,
+          );
           return (
-            <button className="card" key={s.id} onClick={() => open(s)}>
-              <span className={"cover art" + s.art}>
-                <img alt="" src={cover(s)} />
-                <small dir="ltr">
-                  {clock((s.back || s.original)!.duration)}
-                </small>
-                <span className="hover">
-                  <Play fill="currentColor" />
-                </span>
+            <button
+              className="card song-row"
+              key={song.id}
+              onClick={() => open(song)}
+            >
+              <span className="track-play" aria-hidden="true">
+                <Play />
               </span>
-              <span className="track">
-                <span>
-                  <b dir="auto">{s.title}</b>
-                  <em>{s.artist}</em>
-                </span>
-                <span
-                  className="mic"
-                  aria-label={
-                    s.ref
-                      ? t("Karaoke", "קריוקי")
-                      : t("Listen only", "האזנה בלבד")
-                  }
-                >
-                  {s.ref ? <Mic /> : <Headphones />}
-                </span>
+              <span className="song-title">
+                <b dir="auto">{song.title}</b>
+                <em>{song.artist}</em>
               </span>
-              {!compact && (
+              {!compact && pb !== undefined && (
                 <small>
-                  {s.ref
-                    ? t("Karaoke", "קריוקי")
-                    : t("Listen only", "האזנה בלבד")}{" "}
-                  · {t("Best", "שיא")} {pb == null ? "—" : pb + "%"}
+                  {t("Best", "שיא")} {pb}%
                 </small>
               )}
+              <small dir="ltr">
+                {clock((song.back || song.original)!.duration)}
+              </small>
+              <span
+                className="song-icon"
+                aria-label={
+                  song.ref
+                    ? t("Karaoke", "קריוקי")
+                    : t("Listen only", "האזנה בלבד")
+                }
+              >
+                {song.ref ? <Mic /> : <Headphones />}
+              </span>
             </button>
           );
         })}
@@ -121,8 +118,7 @@ export function Library({
     </>
   );
 }
-/** Native dialog supplies focus trapping and Escape. Remount the audio element
- * on version change so two mixes never play simultaneously. */
+/** Keep both media elements stable. Only the active mix is audible. */
 export function Detail({
   song: s,
   t,
@@ -139,16 +135,62 @@ export function Detail({
   const dialog = useRef<HTMLDialogElement>(null);
   const [track, select] = useState(s.original || s.back!),
     [copied, done] = useState(false);
-  const player = useRef<HTMLAudioElement>(null);
+  const players = useRef<(HTMLAudioElement | null)[]>([]);
+  const pending = useRef<AbortController | null>(null);
+  const active = useRef(track === s.back ? 1 : 0);
   const [playing, set] = useState(false),
     [pos, time] = useState(0),
+    [volume, setVolume] = useState(1),
+    [editing, editLyrics] = useState(false),
+    [switching, setSwitching] = useState(false),
     [err, fail] = useState(false);
   useEffect(() => {
-    dialog.current!.showModal();
+    const element = dialog.current!;
+    const media = [...players.current];
+    element.showModal();
     return () => {
-      dialog.current?.close();
+      pending.current?.abort();
+      media.forEach((player) => player?.pause());
+      element.close();
     };
   }, []);
+  async function choose(next: number, file: NonNullable<Song["original"]>) {
+    if (next === active.current || pending.current) return;
+    const previous = active.current;
+    const from = players.current[previous]!;
+    const to = players.current[next]!;
+    const controller = new AbortController();
+    pending.current = controller;
+    setSwitching(true);
+    fail(false);
+    try {
+      await switchMix(
+        from,
+        to,
+        previous === 0 ? -(s.offset ?? 0) : (s.offset ?? 0),
+        controller.signal,
+      );
+      active.current = next;
+      select(file);
+      time(to.currentTime);
+      set(!to.paused);
+    } catch {
+      if (!controller.signal.aborted) fail(true);
+    } finally {
+      pending.current = null;
+      if (!controller.signal.aborted) setSwitching(false);
+    }
+  }
+  function togglePlayback() {
+    const player = players.current[active.current]!;
+    fail(false);
+    if (!player.paused) player.pause();
+    else {
+      void player.play().catch(() => fail(true));
+      const standby = players.current[1 - active.current];
+      if (standby) standby.preload = "auto";
+    }
+  }
   const orig = t("Original", "מקור"),
     inst = t("Instrumental", "פלייבק");
   return (
@@ -169,7 +211,6 @@ export function Detail({
             {copied ? t("Copied", "הועתק") : t("Copy link", "העתקת קישור")}
           </button>
         </div>
-        <img className={"art" + s.art} src={cover(s)} alt="" />
         <h2 dir="auto">{s.title}</h2>
         <p>{s.artist}</p>
         <div className="actions">
@@ -179,38 +220,43 @@ export function Detail({
                 <button
                   key={i}
                   aria-pressed={track === f}
-                  onClick={() => {
-                    if (f !== track) {
-                      player.current?.pause();
-                      set(false);
-                      select(f);
-                      time(0);
-                      fail(false);
-                    }
-                  }}
+                  disabled={switching}
+                  onClick={() => void choose(i, f)}
                 >
                   {i ? inst : orig}
                 </button>
               ),
           )}
         </div>
-        <audio
-          key={track.url}
-          ref={player}
-          preload="none"
-          src={track.url}
-          onTimeUpdate={(e) => time(e.currentTarget.currentTime)}
-          onPlay={() => set(true)}
-          onPause={() => set(false)}
-        />
+        {[s.original, s.back].map(
+          (file, index) =>
+            file && (
+              <audio
+                key={file.url}
+                data-active={track === file}
+                ref={(element) => {
+                  players.current[index] = element;
+                }}
+                preload="none"
+                src={file.url}
+                onTimeUpdate={(e) => {
+                  if (active.current === index)
+                    time(e.currentTarget.currentTime);
+                }}
+                onPlay={() => {
+                  if (active.current === index) set(true);
+                }}
+                onPause={() => {
+                  if (active.current === index) set(false);
+                }}
+              />
+            ),
+        )}
         <div className="player" dir="ltr">
           <button
             aria-label={playing ? t("Pause", "השהיה") : t("Play", "השמעה")}
-            onClick={() =>
-              playing
-                ? player.current!.pause()
-                : player.current!.play().catch(() => fail(true))
-            }
+            disabled={switching}
+            onClick={togglePlayback}
           >
             {playing ? <Pause /> : <Play />}
           </button>
@@ -221,7 +267,12 @@ export function Detail({
             value={pos}
             max={track.duration}
             step=".1"
-            onChange={(e) => (player.current!.currentTime = +e.target.value)}
+            disabled={switching}
+            onChange={(e) => {
+              const position = +e.target.value;
+              players.current[active.current]!.currentTime = position;
+              time(position);
+            }}
           />
           {clock(track.duration)}
           <a
@@ -237,6 +288,24 @@ export function Detail({
             <Download />
           </a>
         </div>
+        <label className="volume">
+          {t("Volume", "עוצמה")}
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step=".01"
+            value={volume}
+            onChange={(e) => {
+              const value = +e.target.value;
+              players.current.forEach((player) => {
+                if (player) player.volume = value;
+              });
+              setVolume(value);
+            }}
+          />
+        </label>
+        {switching && <p role="status">{t("Switching mix…", "מחליף גרסה…")}</p>}
         {err && (
           <p role="alert">{t("Could not play audio.", "לא ניתן להשמיע.")}</p>
         )}
@@ -256,6 +325,34 @@ export function Detail({
                 "ייתכנו טעויות בתמלול האוטומטי.",
               )}
             </small>
+            <button
+              onClick={() => editLyrics(!editing)}
+              aria-expanded={editing}
+            >
+              {t("Edit lyrics", "עריכת מילים")}
+            </button>
+            {editing && (
+              <LyricsEditor
+                song={s}
+                t={t}
+                playhead={Math.max(
+                  0,
+                  pos - (track === s.original ? (s.offset ?? 0) : 0),
+                )}
+                seek={(seconds) => {
+                  if (pending.current) return;
+                  const player = players.current[active.current]!;
+                  player.currentTime = Math.min(
+                    track.duration,
+                    Math.max(
+                      0,
+                      seconds + (track === s.original ? (s.offset ?? 0) : 0),
+                    ),
+                  );
+                  time(player.currentTime);
+                }}
+              />
+            )}
           </>
         ) : (
           <p>{t("Listen only", "האזנה בלבד")}</p>

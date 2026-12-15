@@ -48,7 +48,7 @@ python scripts/import_album.py "path/to/album.zip" --first
 The first transcription may download local Whisper turbo weights. Set WHISPER_PATH to a local CTranslate2 model directory for offline use. The CPU path is the default. Optional --device cuda requires compatible GPU PyTorch, CUDA, cuDNN and CTranslate2. Models and Python packages stay outside the deployed site.
 
 1. Name originals like Artist - Title.mp3 and mark instrumentals with קריוקי or instrumental. Use MP3 for portability. WAV, OGG and FLAC depend on local decoder and target browser support. The importer preserves original case and Hebrew.
-2. Add exceptional filenames to normalize() with a regression test. TOXIC maps to INVAR and SUNNY maps to סאני. The order list determines the curated picks. The first nine indexes use numbered WebP files and the remaining songs use the studio microphone graphic.
+2. Add exceptional filenames to normalize() with a regression test. TOXIC maps to INVAR and SUNNY maps to סאני. The order list determines the curated picks. Track indexes set the initial list order.
 3. Inspect .cache/sample.json, the exported reference, alignment peaks, pitch coverage and lyric timestamps. Compare first and last cues with the backing. The sample command leaves public/catalog.json intact but can update the first reference. Work on a release branch.
 4. Run the full import below. Both file digests and a pipeline version key the analysis cache. The first song is reused. Change the .v1.json suffix in the importer when changing analysis. The ignored .cache directory is local to each checkout.
 5. Review duplicate, ambiguous and listen-only warnings. Unmatched and rejected recordings have no ref and cannot start gameplay. Update the release-specific test counts when adding songs.
@@ -63,6 +63,8 @@ npm run test:ui
 
 ### Correct lyrics and notes
 
+In the song dialog, open **Edit lyrics**. Use the player to find a line, then enter its start and end on the instrumental clock. Choose **Seek to cue** to preview a timestamp or **Add at playhead** to add a cue. **Save on device** uses the edits in karaoke on this browser. **Export corrections** creates a JSON file named for the song ID. Maintainers can put it in corrections/ and rebuild the catalog to publish the edits.
+
 Find the id in public/catalog.json. Copy the lines array from the song's reference into corrections/ID.json, using that id as the filename. Supply the whole array chronologically. Each tuple uses inclusive start seconds, exclusive end seconds and text measured from the beginning of the instrumental.
 
 ```json
@@ -70,6 +72,12 @@ Find the id in public/catalog.json. Copy the lines array from the song's referen
 ```
 
 An optional complete pitch array replaces the 40 ms MIDI frames. Use zero for rests. Repeat the full import with the cache present, inspect the diff and commit corrections together with regenerated references. Never apply the intro offset twice. Automatic lyrics and melody estimates need human listening review.
+
+### Review transcription and scoring
+
+For ים השמן, compare the shipped automatic cues with Whisper turbo forced to Hebrew, using the aligned vocal estimate with beam size 5. A second trial used the aligned full mix and VAD with 500 ms minimum silence. Forced Hebrew on the isolated estimate preserved more wording in the comparison. The full mix changed more words and timing. Both runs left an unclear closing phrase. Keep uncertain words for listening review. Only an existing split phrase was joined in the released pilot. Other songs keep their previous lyrics.
+
+Run the recording-based scoring check with `python scripts/check_vocals.py` for the pilot or append `all` for the full catalog. The preprocessing Pitchy filter needs npm dependencies installed. Its results are cached alongside the Praat reference. Update the pitch cache suffix when changing that filter.
 
 ## Deploy and release
 

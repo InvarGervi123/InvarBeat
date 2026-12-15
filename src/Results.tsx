@@ -61,7 +61,7 @@ export function Results({
       objectURL = "";
     void document.fonts.ready.then(() => {
       if (!live) return;
-      c.fillStyle = "#6334ed";
+      c.fillStyle = "#15382e";
       c.fillRect(0, 0, 1080, 750);
       c.textAlign = "center";
       function line(value: string, size: number, y: number, color = "white") {
@@ -72,7 +72,7 @@ export function Results({
       }
       line("InvarBeat", 54, 82);
       line(song.title, 64, 196);
-      line(take.score + "%", 180, 394, "#faff63");
+      line(take.score + "%", 180, 394, "#9fe5c6");
       line(badge, 44, 480);
       line(metrics, 39, 565);
       line("Created & Developed by Invar Gervi", 28, 697);
