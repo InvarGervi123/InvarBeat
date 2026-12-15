@@ -1,0 +1,50 @@
+"""Check packaged media and signal alignment without running transcription."""
+import hashlib
+import json
+from pathlib import Path
+import unittest
+import numpy as np
+from scripts.import_album import alignment, normalize, verified, RATE, pitches
+
+
+class AlbumTests(unittest.TestCase):
+    """Test semantic matching separately from waveform verification."""
+
+    def test_aliases(self):
+        self.assertEqual(normalize("INVAR"), normalize("TOXIC קריוקי"))
+        self.assertEqual(normalize("סאני"), normalize("SUNNY קריוקי"))
+        self.assertEqual(normalize("איירון-ביצה"), normalize("איירון ביצה"))
+
+    def test_offset_and_rejection(self):
+        rng = np.random.default_rng(13)
+        backing = rng.standard_normal(8 * RATE)
+        vocal = np.pad(backing, (3512, 0))
+        checks = alignment(vocal, backing)
+        self.assertTrue(verified(checks))
+        self.assertTrue(all(delay == 3512 for delay, _ in checks))
+        self.assertFalse(verified(alignment(rng.standard_normal(len(vocal)), backing)))
+        self.assertFalse(verified([(0, .95), (900, .95), (1500, .95)]))
+
+    def test_pitch(self):
+        samples = np.sin(2 * np.pi * 220 * np.arange(RATE) / RATE)
+        self.assertEqual(np.median(pitches(samples)), 57)
+
+    def test_release(self):
+        songs = json.loads(Path("public/catalog.json").read_text(encoding="utf8"))
+        self.assertEqual(len({s["id"] for s in songs}), 11)
+        hashes = set()
+        for song in songs:
+            for role in ("original", "back"):
+                path = Path("public" + song[role]["url"])
+                digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+                self.assertEqual(path.stem, digest)
+                hashes.add(digest)
+            if song["title"] == "INVAR":
+                self.assertIn("TOXIC", song["back"]["name"])
+            ref = json.loads(Path("public" + song["ref"]).read_text(encoding="utf8"))
+            self.assertTrue(verified(ref["checks"]))
+            self.assertLess(abs(len(ref["pitch"]) * .04 - song["back"]["duration"]), .05)
+            self.assertTrue(ref["lines"])
+            self.assertTrue(all(0 <= start < end <= song["back"]["duration"]+.01
+                                for start, end, _ in ref["lines"]))
+        self.assertEqual(len(hashes), 22)
