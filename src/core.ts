@@ -26,10 +26,18 @@ export interface Song {
   /** Original clock minus backing clock, in seconds. */
   offset?: number;
 }
+/** Index in the original cue's whitespace tokens, backing-clock bounds and optional reviewed phoneme anchors. */
+export type WordTiming = [
+  index: number,
+  start: number,
+  end: number,
+  phonemes?: [seconds: number, fraction: number][],
+];
 /** MIDI samples every 40 ms, zero for rests. Lyrics use the backing track's clock. */
 export interface Reference {
   pitch: number[];
   lines: [number, number, string][];
+  words?: Record<number, WordTiming[]>;
   offset: number;
 }
 /** Percentages are stored independently so a record can be shared again offline. */

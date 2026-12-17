@@ -79,6 +79,36 @@ def validate_cues(rows, seconds):
         previous = end
 
 
+def validate_words(words, cues, duration):
+    """Validate sparse word times and optional manually reviewed phoneme anchors."""
+    if not isinstance(words, dict):
+        raise ValueError("Word timings must be an object keyed by zero-based cue number.")
+    for cue, row in words.items():
+        if not isinstance(cue, str) or not cue.isascii() or not cue.isdecimal() or str(int(cue)) != cue or not 0 <= int(cue) < len(cues) or not isinstance(row, list):
+            raise ValueError(f"Invalid word timing cue {cue}.")
+        count = len(cues[int(cue)][2].split())
+        prev_index, prev_end = -1, 0
+        for word in row:
+            if not isinstance(word, list) or len(word) not in (3, 4):
+                raise ValueError(f"Use [word, start, end, optional anchors] in cue {cue}.")
+            index, start, end = word[:3]
+            if (type(index) is not int or not prev_index < index < count
+                    or not isinstance(start, (float, int)) or not isinstance(end, (float, int))
+                    or not prev_end <= start < end <= duration):
+                raise ValueError(f"Invalid or overlapping word boundary in cue {cue}.")
+            prev_index, prev_end = index, end
+            if len(word) == 4:
+                if not isinstance(word[3], list):
+                    raise ValueError(f"Use a list of [seconds, fraction] anchors in cue {cue}.")
+                previous = (start, 0)
+                for anchor in word[3]:
+                    if (not isinstance(anchor, list) or len(anchor) != 2
+                            or not all(isinstance(value, (float, int)) for value in anchor)
+                            or not previous[0] < anchor[0] < end or not previous[1] < anchor[1] < 1):
+                        raise ValueError(f"Invalid phoneme anchor in cue {cue}.")
+                    previous = anchor
+
+
 def git(*args):
     """Use the repository's configured Git authentication and never print credentials."""
     result = subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf8", errors="replace")
@@ -95,18 +125,20 @@ class CatalogDraft:
         self.public = public
         self.file = folder / "draft.json"
         self.baseline = [load_json(public / name) for name in ("albums.json", "catalog.json")]
+        self.word_drafts = {}
         if self.file.exists():
             draft = load_json(self.file)
             if draft["baseline"] != self.baseline:
                 raise ValueError(f"The published catalog changed since this draft began. Back up {self.file} before starting a new draft.")
             self.albums, self.songs, self.cues = draft["albums"], draft["songs"], draft["cues"]
+            self.word_drafts = draft.get("word_drafts", {})
         else:
             self.albums, self.songs = deepcopy(self.baseline)
             self.cues = {}
 
     def persist(self):
         """Keep draft edits and an optimistic lock against external catalog changes."""
-        write_json(self.file, dict(baseline=self.baseline, albums=self.albums, songs=self.songs, cues=self.cues))
+        write_json(self.file, dict(baseline=self.baseline, albums=self.albums, songs=self.songs, cues=self.cues, word_drafts=self.word_drafts))
 
     def path(self, url, *, staged=False):
         """Resolve only catalog-owned file namespaces inside the staging or public tree."""
@@ -154,6 +186,45 @@ class CatalogDraft:
             return deepcopy(self.cues[song["id"]])
         return load_json(self.path(song["ref"]))["lines"] if song.get("ref") else []
 
+    def word_timings(self, song):
+        """Expose only timings tied to the exact current cue text and bounds."""
+        cues = self.lyrics(song)
+        draft = self.word_drafts.get(song["id"])
+        reference = draft if draft is not None else load_json(self.path(song["ref"])) if song.get("ref") else {}
+        published = {
+            tuple(cue): timings
+            for i, cue in enumerate(reference.get("lines", []))
+            if (timings := reference.get("words", {}).get(str(i)))
+        }
+        return {str(i): published[tuple(cue)] for i, cue in enumerate(cues) if tuple(cue) in published}
+
+    def save_word_timings(self, song, words):
+        """Save estimated or reviewed word timings for the current draft cues."""
+        if not song.get("ref") or not song.get("back"):
+            raise ValueError("Generate the audio reference first.")
+        cues = self.lyrics(song)
+        validate_cues(cues, song["back"]["duration"])
+        validate_words(words, cues, song["back"]["duration"])
+        self.cues[song["id"]] = cues
+        self.word_drafts[song["id"]] = {"lines": cues, "words": words}
+        self.persist()
+
+    def align_words(self, song):
+        """Run the same offline alignment as the release tool on the draft audio."""
+        from .align_words import WordAligner
+        cues = self.lyrics(song)
+        if not cues or not song.get("ref"):
+            raise ValueError("Save timed line cues and generate the audio reference first.")
+        validate_cues(cues, song["back"]["duration"])
+        if not hasattr(self, "aligner"):
+            self.aligner = WordAligner(os.environ.get("INVARBEAT_ALIGN_DEVICE", "cpu"))
+        words = self.aligner.align(
+            self.path(song["original"]["url"]), self.path(song["back"]["url"]),
+            {"offset": song["offset"], "lines": cues},
+        )
+        self.save_word_timings(song, words)
+        return sum(map(len, words.values()))
+
     def change_audio(self, song, role, track):
         """A changed source pair invalidates its old alignment and pitch reference."""
         old = song.get(role, {})
@@ -162,6 +233,7 @@ class CatalogDraft:
                 song[role] = track
             return
         self.cues[song["id"]] = self.lyrics(song)
+        self.word_drafts.pop(song["id"], None)
         song.pop("ref", None)
         song.pop("offset", None)
         if track:
@@ -173,6 +245,7 @@ class CatalogDraft:
         """Reuse cached pairing, pitch extraction and pitch review. Keep hand-timed lyrics."""
         if not song.get("original") or not song.get("back"):
             raise ValueError("Both audio versions are required.")
+        words = self.word_timings(song)
         self.cues[song["id"]] = self.lyrics(song)
         reference = cached_reference(
             self.path(song["original"]["url"]),
@@ -182,6 +255,9 @@ class CatalogDraft:
             raise ValueError("The audio versions did not yield a verified alignment and melody. This song can stay listen-only.")
         song["offset"] = reference["offset"]
         song["ref"] = f"/songs/{song['id']}.json"
+        reference["lines"] = self.cues[song["id"]]
+        if words:
+            reference["words"] = words
         write_json(self.path(song["ref"], staged=True), reference)
         self.persist()
 
@@ -218,6 +294,7 @@ class CatalogDraft:
                         or abs(len(ref["pitch"]) * .04 - back) > .05):
                     raise ValueError(f"Invalid karaoke reference for {title}. Generate it again.")
                 validate_cues(cues, back)
+                validate_words(self.word_timings(song), cues, back)
 
     def preview(self, song):
         """Build a local browser preview with both original and backing clocks."""
@@ -230,7 +307,8 @@ class CatalogDraft:
             if track := song.get(role):
                 url = self.path(track["url"]).resolve().as_uri()
                 players.append(f'<p>{label} <audio id="{role}" controls preload="none" src="{url}"></audio></p>')
-        cue_data = json.dumps([row for row in cues if row[0] is not None and row[1] is not None], ensure_ascii=False).replace("<", "\\u003c")
+        cue_data = json.dumps(cues, ensure_ascii=False).replace("<", "\\u003c")
+        words_data = json.dumps(self.word_timings(song))
         offset = float(song.get("offset", 0))
         preview = self.folder / "preview.html"
         preview.parent.mkdir(parents=True, exist_ok=True)
@@ -239,6 +317,9 @@ class CatalogDraft:
 {''.join(players)}<p id="lyric" dir="auto"></p><ol id="cues"></ol>
 <script>
 const cues = {cue_data};
+const words = {words_data};
+const line = document.getElementById("lyric");
+let activeCue = -1;
 const players = [...document.querySelectorAll("audio")];
 let audio = document.getElementById("back") || players[0];
 const offset = {offset};
@@ -248,14 +329,35 @@ for (const player of players) {{
     audio = player;
     for (const other of players) if (other !== player) other.pause();
   }};
-  player.ontimeupdate = () => {{
-    if (player !== audio) return;
-    const time = audio.currentTime-shift(audio);
-    const cue = cues.find(([a,b]) => a <= time && time < b);
-    document.getElementById("lyric").textContent = cue?.[2] || "";
-  }};
 }}
+function display() {{
+  const time = audio.currentTime-shift(audio);
+  const next = cues.findIndex(([a,b], index) => {{
+    if (a === null || b === null) return false;
+    const spans = words[index] || [];
+    return (spans[0]?.[0] === 0 ? spans[0][1] : a) <= time && time < Math.max(b, spans.at(-1)?.[2] || b);
+  }});
+  if (next !== activeCue) {{
+    activeCue = next;
+    line.replaceChildren();
+    let index = 0;
+    for (const part of (cues[next]?.[2] || "").split(/(\\s+)/)) {{
+      if (!part || /^\\s+$/.test(part)) {{ line.append(part); continue; }}
+      const node = document.createElement("bdi");
+      node.dataset.word = index++;
+      node.textContent = part;
+      line.append(node);
+    }}
+  }}
+  for (const [index,a,b] of words[activeCue] || []) {{
+    const node = line.querySelector('[data-word="' + index + '"]');
+    if (node) node.style.color = time < a ? "" : "#7e22ce";
+  }}
+  requestAnimationFrame(display);
+}}
+display();
 for (const [start, end, text] of cues) {{
+  if (start === null || end === null) continue;
   const item = document.createElement("li");
   const button = document.createElement("button");
   button.dir = "auto";
@@ -319,11 +421,16 @@ for (const [start, end, text] of cues) {{
             if song.get("ref") and song["id"] in self.cues:
                 ref_file = self.public / song["ref"][1:]
                 reference = load_json(self.path(song["ref"]))
+                words = self.word_timings(song)
                 reference["lines"] = self.cues[song["id"]]
+                reference.pop("words", None)
+                if words:
+                    reference["words"] = words
                 put[ref_file] = reference
                 correction = Path("corrections") / (song["id"] + ".json")
                 data = load_json(correction) if correction.exists() else {}
-                put[correction] = {**data, "lines": reference["lines"]}
+                data.pop("words", None)
+                put[correction] = {**data, "lines": reference["lines"], **({"words": words} if words else {})}
         for song in self.baseline[1]:
             if song.get("ref") in previous - current:
                 remove.add(Path("corrections") / (song["id"] + ".json"))
@@ -381,6 +488,7 @@ for (const [start, end, text] of cues) {{
             self.path(url, staged=True).unlink(missing_ok=True)
         self.baseline = deepcopy([self.albums, self.songs])
         self.cues = {}
+        self.word_drafts = {}
         self.persist()
         try:
             git("push", "origin", "main")

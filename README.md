@@ -52,6 +52,14 @@ python -m venv .venv
 
 Drafts and previews are held in `.cache/album-manager`. Push failures leave the local release commit intact. Resolve the Git error and retry `git push origin main` from the terminal. Keep your private repository and original source audio.
 
+### Word timing and review
+
+After generating the song reference, use **Align words** in Album Manager. The tool runs the local multilingual Whisper model against the original and a backing-reduced copy. Set `WHISPER_PATH` to the local model directory and optionally set `INVARBEAT_ALIGN_DEVICE=cuda`. Only consistent word timings are exported. Plain line cues remain available where the model is uncertain.
+
+**Edit word times** shows the original text with zero-based cue and word numbers. Enter `[word, start, end]` on the instrumental clock. For manually verified phonemes, you can append interior anchors such as `[[seconds, fraction]]`. Each fraction is the position through the displayed word from its reading edge. Editing a cue invalidates its word times. Other cues retain their timings.
+
+To stage an alignment for review without the desktop tool, run `python -m scripts.align_words <song-id> --device cpu`. The command writes timing JSON under `.cache`. Use the Album Manager editor to review and publish changes.
+
 ## Maintainer song import
 
 Use a trusted full-release ZIP outside public. The importer updates matching song IDs and retains other catalog entries. Use `--album-id` to assign the batch to an existing album. The script leaves originals intact and does not prune older assets. Check public for obsolete media before publishing.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0 — 2026-12-17
+
+- Added playback-synchronized purple word highlighting and offline lyric timing review in Album Manager.
+
 ## 1.3.1 — 2026-12-15
 
 - Refined the purple and AMOLED themes, mobile layout and installed app icons.

@@ -1,6 +1,7 @@
 """Tk desktop editor for the private InvarBeat catalog."""
 
 from datetime import date
+import json
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
@@ -67,7 +68,8 @@ class AlbumManager:
             ("Import lyrics", self.import_lyrics), ("Save song", self.save_song),
             ("Generate pitch + alignment", self.generate), ("Preview", self.preview),
         ])
-        self.buttons(song_form, 8, [("New song", self.new_song), ("Remove song", self.delete_song)])
+        self.buttons(song_form, 8, [("New song", self.new_song), ("Remove song", self.delete_song),
+                                    ("Align words", self.align_words), ("Edit word times", self.edit_word_times)])
         bottom = ttk.Frame(root, padding=(12, 0, 12, 10))
         bottom.pack(fill="x")
         ttk.Button(bottom, text="Validate draft", command=self.safe(self.validate)).pack(side="left")
@@ -302,6 +304,7 @@ class AlbumManager:
         if not self.song or not messagebox.askyesno("Remove song", "Remove this song from the draft? Its source files are kept."):
             return
         self.draft.cues.pop(self.song["id"], None)
+        self.draft.word_drafts.pop(self.song["id"], None)
         self.draft.songs.remove(self.song)
         self.load_song(None)
         self.draft.persist()
@@ -313,6 +316,48 @@ class AlbumManager:
         song = self.song
         self.status.set("Checking alignment and extracting pitch…")
         self.background(lambda: self.draft.generate(song), lambda _: self.status.set("Verified pitch reference saved to draft."))
+
+    def align_words(self):
+        """Keep expensive alignment off the desktop event loop."""
+        self.save_song()
+        song = self.song
+        self.status.set("Aligning the saved lyrics against local audio…")
+        self.background(lambda: self.draft.align_words(song), lambda count: self.status.set(f"Saved {count} supported word timings. Review before publishing."))
+
+    def edit_word_times(self):
+        """Edit exact seconds with a numbered cue and word reference alongside."""
+        self.save_song()
+        song = self.song
+        if not song.get("ref"):
+            raise ValueError("Generate the audio reference first.")
+        window = tk.Toplevel(self.root)
+        window.title("Review word and phoneme timing")
+        window.geometry("900x540")
+        window.transient(self.root)
+        window.grab_set()
+        ttk.Label(window, wraplength=850, text=(
+            "Key = cue number. Each entry is [word number, start seconds, end seconds]. "
+            "Cue and word numbers start at zero. Optional fourth entry: "
+            "reviewed phoneme anchors [[seconds, fraction through the word]]."
+        )).pack(fill="x", padx=12, pady=8)
+        body = ttk.Panedwindow(window, orient="horizontal")
+        body.pack(fill="both", expand=True, padx=12)
+        source = tk.Text(body, width=40, wrap="word")
+        for i, (start, _, text) in enumerate(self.draft.lyrics(song)):
+            numbered = " ".join(f"{j}={word}" for j, word in enumerate(text.split()))
+            source.insert("end", f"{i} ({start}s)  {numbered}\n")
+        source.configure(state="disabled")
+        timings = tk.Text(body, width=52, undo=True)
+        timings.insert("1.0", json.dumps(self.draft.word_timings(song), indent=2))
+        body.add(source, weight=1)
+        body.add(timings, weight=1)
+
+        def save():
+            self.draft.save_word_timings(song, json.loads(timings.get("1.0", "end-1c")))
+            self.status.set("Reviewed timing saved to draft.")
+            window.destroy()
+
+        ttk.Button(window, text="Save timings", command=self.safe(save)).pack(pady=10)
 
     def preview(self):
         self.save_song()

@@ -48,6 +48,14 @@ The recent pitch number is mean pitch credit over eligible reference frames in t
 
 Source-matched replay checks exercise real aligned vocal estimates, with analysis windows shifted 10 ms from the reference center. These checks also cover 200 ms late, compensated, six semitones off, broadband noise and silence. They do not reproduce a physical microphone or prove the reference follows the intended singer in every section.
 
+## Lyric timing
+
+The shipped cue text and line bounds remain the source for fallback display. Optional `words` entries map a zero-based cue number to sparse word timing tuples indexed by whitespace. The browser samples the media element clock directly and subtracts the signed original-mix offset for the vocal preview. Each word resolves its own reading direction and sweeps from that edge. Reviewed intra-word anchors are optional.
+
+The offline aligner applies the existing instrumental alignment and compares forced Whisper alignment in two views of the same recording. Agreement and decoder confidence gate publication. An isolated acoustic attack can supply the first word boundary when the following boundary is agreed. Whisper timing tokens do not establish phoneme boundaries.
+
+The pilot references in `tests/lyrics-onsets.json` are hand-marked phrase entrances from spectrograms of the backing-reduced audio. Mean absolute onset error was measured using the first timed word when available and the existing cue start otherwise. My Name Is Yoav improved from 268 ms to 113 ms across six entrances. נוסע ברכבי improved from 429 ms to 123 ms across seven. These are visual acoustic landmarks with finite marking uncertainty. The sample measures phrase entries, so it cannot establish the error of every word boundary in the album.
+
 ## Persistence, sharing and updates
 
 Keys prefixed by ib. in localStorage hold history, language, dark mode, delay and version guards. Each take stores an ISO date, stable song ID, component percentages, total and record-at-the-time indicator. Best scores are derived from the full history. Zero is retained as a real result. When a write fails the UI warns and keeps the take in memory. Clearing site data removes history. Early saves store the elapsed backing position and grade only the compensated prefix. They remain visible in history and are excluded from full-song bests. The requested WAV export ends at that same backing position.

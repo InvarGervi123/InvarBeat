@@ -14,10 +14,13 @@ import {
 import {
   SCORING_VERSION,
   best,
+  read,
+  type Reference,
   type Album,
   type Song,
   type Take,
 } from "./core";
+import { SyncedLyrics, withLyricEdits } from "./SyncedLyrics";
 import { LyricsEditor } from "./LyricsEditor";
 import { switchMix } from "./mix";
 import { clock } from "./Game";
@@ -219,6 +222,21 @@ export function Detail({
     [editing, editLyrics] = useState(false),
     [switching, setSwitching] = useState(false),
     [err, fail] = useState(false);
+  const [previewLyrics, setPreviewLyrics] = useState<Reference>();
+  useEffect(() => {
+    if (!playing || previewLyrics || !s.ref) return;
+    const controller = new AbortController();
+    void fetch(s.ref, { signal: controller.signal, cache: "no-cache" })
+      .then((response) => response.json())
+      .then((reference: Reference) => {
+        if (!controller.signal.aborted && Array.isArray(reference.lines)) {
+          const lines = read("lyrics." + s.id, reference.lines);
+          setPreviewLyrics(withLyricEdits(reference, lines));
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [playing, previewLyrics, s.id, s.ref]);
   useEffect(() => {
     const element = dialog.current!;
     const media = [...players.current];
@@ -382,6 +400,14 @@ export function Detail({
           />
         </label>
         {switching && <p role="status">{t("Switching mix…", "מחליף גרסה…")}</p>}
+        {previewLyrics && (
+          <SyncedLyrics
+            key={track.url}
+            reference={previewLyrics}
+            media={() => players.current[active.current] ?? null}
+            offset={track === s.original ? (s.offset ?? 0) : 0}
+          />
+        )}
         {err && (
           <p role="alert">{t("Could not play audio.", "לא ניתן להשמיע.")}</p>
         )}

@@ -1,6 +1,7 @@
 /** Self-contained take. The media element is the only playback clock. */
 import { useEffect, useRef, useState } from "react";
 import { Maximize, Pause, Play, RotateCcw, X, Mic } from "lucide-react";
+import { SyncedLyrics, withLyricEdits } from "./SyncedLyrics";
 import { Input } from "./audio";
 import type { CapturedTake, TakeRecorder } from "./recording";
 import {
@@ -138,7 +139,8 @@ export function Game({
       }).then((r) => r.json());
       if (!data.pitch?.length || !Array.isArray(data.lines)) throw Error();
       if (!audio.current || input.current !== mic) return;
-      setRef({ ...data, lines: read("lyrics." + song.id, data.lines) });
+      const lines = read("lyrics." + song.id, data.lines);
+      setRef(withLyricEdits(data, lines));
       score.current = new PerformanceScore(data.pitch);
       recording.current = mic.record(latency);
       audio.current.src = song.back!.url;
@@ -231,8 +233,6 @@ export function Game({
     )
       finish(grade, capture ?? null, partial ? duration : undefined);
   }
-  const line = ref?.lines.findIndex((l) => l[1] > time) ?? -1;
-  const current = ref?.lines[line];
   const active = mode === "playing" || mode === "paused";
   return (
     <section className="game panel">
@@ -312,18 +312,13 @@ export function Game({
               "מנגינת הייחוס וגובה הצליל בזמן אמת",
             )}
           />
-          <div className="lyrics">
-            <h2 dir="auto">
-              {mode === "paused"
-                ? t("Paused", "מושהה")
-                : current && current[0] <= time
-                  ? current[2]
-                  : "♫"}
-            </h2>
-            <p dir="auto">
-              {current && ref?.lines[line + Number(current[0] <= time)]?.[2]}
-            </p>
-          </div>
+          {ref && (
+            <SyncedLyrics
+              reference={ref}
+              media={() => audio.current}
+              upcoming
+            />
+          )}
           <progress dir="ltr" value={time} max={song.back!.duration} />
           <p dir="ltr">
             {clock(time)} / {clock(song.back!.duration)}
