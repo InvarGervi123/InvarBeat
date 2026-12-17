@@ -97,6 +97,58 @@ export function detector(size: number) {
       : 0;
   };
 }
+/** Ordinary amplitude-based dBFS threshold for live microphone scoring. */
+export const MIC_RMS_GATE_DB = -48;
+
+export interface PitchObservation {
+  hz: number;
+  clarity: number;
+  rmsDb: number;
+  midi: number;
+  rejection?: "level" | "clarity" | "range";
+}
+
+/** Expose raw estimator output alongside the accepted scoring observation. */
+export function pitchObserver(size: number) {
+  const estimator = PitchDetector.forFloat32Array(size);
+  estimator.minVolumeDecibels = -42;
+  return (samples: Float32Array, rate: number): PitchObservation => {
+    let squares = 0;
+    for (const sample of samples) squares += sample * sample;
+    const rmsDb = 10 * Math.log10(squares / samples.length);
+    const [hz, clarity] = estimator.findPitch(samples, rate);
+    const rejection =
+      rmsDb < MIC_RMS_GATE_DB
+        ? "level"
+        : clarity < 0.75
+          ? "clarity"
+          : hz < 70 || hz >= 1100
+            ? "range"
+            : undefined;
+    return {
+      hz,
+      clarity,
+      rmsDb,
+      midi: rejection ? 0 : 69 + 12 * Math.log2(hz / 440),
+      rejection,
+    };
+  };
+}
+
+/** Convert reference MIDI pitch to Hz for the live comparison. */
+export function midiFrequency(midi: number) {
+  return 440 * 2 ** ((midi - 69) / 12);
+}
+
+/** Report the signed octave difference and the signed error used by scoring. */
+export function pitchDeviation(measured: number, reference: number) {
+  const delta = measured - reference;
+  return {
+    raw: delta * 100,
+    folded: (delta - 12 * Math.round(delta / 12)) * 100,
+  };
+}
+
 /** Compare against the sound that prompted the sample, accounting for input/output delay. */
 export function frame(seconds: number, latency: number) {
   return Math.floor((seconds - latency / 1000) / 0.04);

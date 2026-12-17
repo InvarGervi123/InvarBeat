@@ -218,9 +218,11 @@ class CatalogDraft:
         validate_cues(cues, song["back"]["duration"])
         if not hasattr(self, "aligner"):
             self.aligner = WordAligner(os.environ.get("INVARBEAT_ALIGN_DEVICE", "cpu"))
+        existing = self.word_timings(song)
         words = self.aligner.align(
             self.path(song["original"]["url"]), self.path(song["back"]["url"]),
-            {"offset": song["offset"], "lines": cues},
+            {"offset": song["offset"], "lines": cues, "words": existing},
+            fill_gaps=bool(existing),
         )
         self.save_word_timings(song, words)
         return sum(map(len, words.values()))

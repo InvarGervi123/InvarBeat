@@ -34,7 +34,7 @@ flowchart LR
 
 ## Microphone analysis and calibration
 
-[Web Audio input](../../src/audio.ts) creates an `AudioContext` at the browser's negotiated rate. It reads **2,048 samples** from an analyser, about **42.67 ms** at 48 kHz or **46.44 ms** at 44.1 kHz. The shared detector sets Pitchy's volume parameter to **−42 dB**, requires **clarity ≥ 0.75**, and accepts **70 Hz ≤ f < 1,100 Hz**. The pitch analysis connection ends at the analyser. The microphone has no monitor path to the speakers.
+[Web Audio input](../../src/audio.ts) creates an `AudioContext` at the browser's negotiated rate. It reads **2,048 samples** from an analyser, about **42.67 ms** at 48 kHz or **46.44 ms** at 44.1 kHz. The shared detector sets Pitchy's internal volume parameter to **−42 dB**, requires **clarity ≥ 0.75**, and accepts **70 Hz ≤ f < 1,100 Hz**. Live scoring additionally uses an explicit RMS floor of **−48 dBFS**. The optional panel shows the raw candidate and its rejection reason. [Microphone diagnostics](diagnostics.md) The pitch analysis connection ends at the analyser. The microphone has no monitor path to the speakers.
 
 Pitchy 4.1.0 uses the McLeod pitch method with FFT autocorrelation. For a window of $W$ samples and candidate lag $k$, its normalized square difference function is
 

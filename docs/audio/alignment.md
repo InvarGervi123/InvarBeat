@@ -48,7 +48,7 @@ For each manually marked onset $t^*$, the legacy prediction is the shipped line 
 
 ![Signed onset errors before and after for each measured cue](assets/synchronization-errors.webp)
 
-Negative error means the display starts before the hand-marked acoustic entrance. Hollow purple circles show fallback to legacy timing. Both songs passed the benchmark threshold of a **25% MAE reduction**. The resulting release contains **1,127 timed words out of 2,038 whitespace tokens**. The pilot measures a small set of entrances on two tracks. It provides no album-wide word or phoneme error estimate, and accompanying instruments or layered voices can bias both audio views.
+Negative error means the display starts before the hand-marked acoustic entrance. Hollow purple circles show fallback to legacy timing. Both songs passed the benchmark threshold of a **25% MAE reduction**. The v1.4.0 release contained **1,127 timed words out of 2,038 whitespace tokens**. A later pass recovered 242 additional word spans. [Gap recovery](diagnostics.md#recovering-missing-words) The pilot measures a small set of entrances on two tracks. It provides no album-wide word or phoneme error estimate, and accompanying instruments or layered voices can bias both audio views.
 
 ## Scoring replay
 

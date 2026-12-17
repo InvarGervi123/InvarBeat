@@ -5,6 +5,7 @@ from statistics import mean
 import unittest
 
 from scripts.album_manager_data import validate_words
+from scripts.align_words import keep_recovered_words
 
 
 class WordTimingTests(unittest.TestCase):
@@ -38,3 +39,11 @@ class WordTimingTests(unittest.TestCase):
         validate_words({"0": [[0, .1, 1, [[.4, .3], [.6, .7]]]]}, lines, 2)
         with self.assertRaises(ValueError):
             validate_words({"0": [[0, .1, 1, [[.4, .7], [.6, .3]]]]}, lines, 2)
+
+
+    def test_gap_recovery_preserves_timings_and_rejects_overlaps(self):
+        reference = {"lines": [[0, 1, "one two three four"]],
+                     "words": {"0": [[1, .25, .5]]}}
+        candidates = [[0, 0, .2], [1, .22, .49], [2, .4, .6], [3, .8, 1.1]]
+        self.assertEqual(keep_recovered_words(reference, 0, candidates),
+                         [[0, 0, .2], [1, .25, .5]])

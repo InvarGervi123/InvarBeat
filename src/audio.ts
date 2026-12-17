@@ -1,5 +1,5 @@
 /** Capture lives only for one take or calibration. There is no network sink. */
-import { detector } from "./core";
+import { pitchObserver } from "./core";
 import { TakeRecorder } from "./recording";
 /** Allocate on a user gesture and release streams even if permission arrives after exit. */
 export class Input {
@@ -7,7 +7,7 @@ export class Input {
   private stream?: MediaStream;
   private analyser = this.context.createAnalyser();
   private samples = new Float32Array(2048);
-  private find = detector(2048);
+  private find = pitchObserver(2048);
   /** Speech filters can obscure sustained vowels. */
   async open() {
     await this.context.resume();

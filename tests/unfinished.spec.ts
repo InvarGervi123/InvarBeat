@@ -27,7 +27,7 @@ test("early save grades and exports only the played prefix and keeps it out of p
       await context.resume();
       const destination = context.createMediaStreamDestination();
       const tone = context.createOscillator();
-      tone.frequency.value = 440;
+      tone.frequency.value = 220;
       tone.connect(destination);
       tone.start();
       return destination.stream;
@@ -40,6 +40,18 @@ test("early save grades and exports only the played prefix and keeps it out of p
   await expect
     .poll(() => player.evaluate((a) => a.currentTime))
     .toBeGreaterThan(0.8);
+  const diagnostics = page.locator(".audio-diagnostics");
+  await diagnostics.getByText("Audio diagnostics", { exact: true }).click();
+  await expect(diagnostics).toContainText("220.0 Hz");
+  await expect(diagnostics).toContainText("440.0 Hz");
+  const deviation = (label: string) =>
+    diagnostics
+      .locator("dl > div")
+      .filter({ hasText: label })
+      .locator("dd")
+      .evaluate((node) => parseFloat(node.textContent ?? ""));
+  expect(await deviation("Raw deviation")).toBeCloseTo(-1200, 0);
+  expect(await deviation("Octave-folded deviation")).toBeCloseTo(0, 0);
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   const paused = await player.evaluate((a) => a.currentTime);
   await page.waitForTimeout(250);

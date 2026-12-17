@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Maximize, Pause, Play, RotateCcw, X, Mic } from "lucide-react";
 import { SyncedLyrics, withLyricEdits } from "./SyncedLyrics";
+import { AudioDiagnostics, type DiagnosticFrame } from "./AudioDiagnostics";
 import { Input } from "./audio";
 import type { CapturedTake, TakeRecorder } from "./recording";
 import {
@@ -24,7 +25,7 @@ function chart(
   canvas: HTMLCanvasElement,
   notes: number[],
   i: number,
-  midi: number,
+  history: Float32Array,
 ) {
   const c = canvas.getContext("2d")!;
   const w = canvas.width,
@@ -42,17 +43,26 @@ function chart(
   }
   c.fillStyle = "white";
   c.fillRect(320, 0, 3, h);
-  if (midi) {
-    const note = notes[i] || 60;
-    c.fillStyle = "#ffffff";
+  c.strokeStyle = "#fff";
+  c.fillStyle = "#fff";
+  c.lineWidth = 2;
+  c.beginPath();
+  let linked = false;
+  for (let j = -40; j <= 0; j++) {
+    const detected = history[i + j];
+    if (!detected) {
+      linked = false;
+      continue;
+    }
+    const x = (j + 40) * 8;
+    if (linked) c.lineTo(x, y(detected));
+    else c.moveTo(x, y(detected));
+    linked = true;
+  }
+  c.stroke();
+  if (history[i]) {
     c.beginPath();
-    c.arc(
-      320,
-      y(midi + 12 * Math.round((note - midi) / 12)),
-      12,
-      0,
-      2 * Math.PI,
-    );
+    c.arc(320, y(history[i]), 9, 0, 2 * Math.PI);
     c.fill();
   }
 }
@@ -76,6 +86,10 @@ export function Game({
     score = useRef<PerformanceScore | null>(null);
   const recording = useRef<TakeRecorder | null>(null);
   const finishing = useRef(false);
+  const diagnosticPanel = useRef<HTMLDetailsElement>(null);
+  const lastObservation = useRef<DiagnosticFrame | null>(null);
+  const [diagnostic, setDiagnostic] = useState<DiagnosticFrame | null>(null);
+  const pitchTrace = useRef(new Float32Array(0));
   const [saving, setSaving] = useState(false);
   const [ref, setRef] = useState<Reference>(),
     [mode, set] = useState<
@@ -142,6 +156,9 @@ export function Game({
       const lines = read("lyrics." + song.id, data.lines);
       setRef(withLyricEdits(data, lines));
       score.current = new PerformanceScore(data.pitch);
+      pitchTrace.current = new Float32Array(data.pitch.length);
+      lastObservation.current = null;
+      setDiagnostic(null);
       recording.current = mic.record(latency);
       audio.current.src = song.back!.url;
       await resume();
@@ -180,15 +197,27 @@ export function Game({
           latency + input.current!.windowCenterDelay,
         );
         if (i !== last) {
-          if (i < last) nextScoreUpdate = 0;
+          if (i < last) {
+            nextScoreUpdate = 0;
+            pitchTrace.current.fill(0);
+          }
           last = i;
-          const n = input.current!.pitch();
+          const observation = input.current!.pitch();
+          const expected = ref.pitch[i] ?? 0;
+          const n = observation.midi;
+          lastObservation.current = { observation, expected };
           score.current!.add(i, n);
-          chart(canvas.current!, ref.pitch, i, n);
+          if (i >= 0 && i < pitchTrace.current.length) {
+            pitchTrace.current[i] =
+              n && expected ? n + 12 * Math.round((expected - n) / 12) : n;
+          }
+          chart(canvas.current!, ref.pitch, i, pitchTrace.current);
           tick(a.currentTime);
           if (a.currentTime >= nextScoreUpdate) {
             nextScoreUpdate = a.currentTime + 0.16;
             rate(score.current!.recent(i + 1));
+            if (diagnosticPanel.current?.open)
+              setDiagnostic(lastObservation.current);
             const graded =
               i >= firstNote ? score.current!.grade(i + 1).score : null;
             setCumulative(graded);
@@ -319,6 +348,17 @@ export function Game({
               upcoming
             />
           )}
+          <AudioDiagnostics
+            frame={diagnostic}
+            details={diagnosticPanel}
+            onToggle={() => {
+              if (diagnosticPanel.current?.open)
+                setDiagnostic(lastObservation.current);
+            }}
+            delay={latency}
+            centerDelay={input.current?.windowCenterDelay ?? 0}
+            t={t}
+          />
           <progress dir="ltr" value={time} max={song.back!.duration} />
           <p dir="ltr">
             {clock(time)} / {clock(song.back!.duration)}
@@ -349,6 +389,9 @@ export function Game({
                 recording.current = input.current!.record(latency);
                 audio.current!.currentTime = 0;
                 score.current = new PerformanceScore(ref!.pitch);
+                pitchTrace.current.fill(0);
+                lastObservation.current = null;
+                setDiagnostic(null);
                 tick(0);
                 rate(null);
                 setCumulative(null);

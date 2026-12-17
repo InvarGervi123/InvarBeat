@@ -9,6 +9,7 @@ InvarBeat prepares a catalog offline, then runs playback, lyric animation, micro
 | [Offline signal processing](dsp.md) | Media validation, offset estimation, vocal reduction, guide pitch and sample-rate conversions |
 | [Playback, scoring and recording](runtime.md) | Media clocks, microphone calibration, scoring formulas and WAV assembly |
 | [Forced alignment and benchmarks](alignment.md) | Hebrew and English alignment, mixed-direction rendering, reproducibility and measured errors |
+| [Microphone diagnostics](diagnostics.md) | Live readout, controlled tone tests, clock sensitivity and lyric gap recovery |
 
 ## System architecture
 

@@ -38,6 +38,33 @@ def acoustic_onset(samples, anchor):
     return None
 
 
+def merge_word_gaps(accepted, proposals):
+    """Insert proposals only where the accepted token order and intervals allow."""
+    merged = {entry[0]: entry for entry in accepted}
+    for index, start, end in proposals:
+        if index in merged:
+            continue
+        if any(
+            (other < index and entry[2] > start) or (other > index and entry[1] < end)
+            for other, entry in merged.items()
+        ):
+            continue
+        merged[index] = [index, start, end]
+    return [merged[index] for index in sorted(merged)]
+
+
+def keep_recovered_words(reference, cue, candidates):
+    """Keep recovery inside the original phrase and outside neighboring timed words."""
+    timestamps = reference.get("words", {})
+    accepted = timestamps.get(str(cue), [])
+    start, end, _ = reference["lines"][cue]
+    before = timestamps.get(str(cue - 1), [])
+    after = timestamps.get(str(cue + 1), [])
+    lower = max(start, before[-1][2] if before else start)
+    upper = min(end, after[0][1] if after else end)
+    return merge_word_gaps(accepted, [word for word in candidates if lower <= word[1] < word[2] <= upper])
+
+
 class WordAligner:
     """Compare acoustic alignment of the full mix and a backing-reduced vocal."""
 
@@ -80,7 +107,36 @@ class WordAligner:
             cursor = finish
         return result
 
-    def align(self, original, backing, reference):
+    def recover(self, reduced, aligned, cues, index, words, language, accepted):
+        """Recheck missing words with neighboring sung context in both audio views."""
+        a, b, _ = cues[index]
+        left = index > 0 and a - cues[index-1][1] <= .85
+        right = index + 1 < len(cues) and cues[index+1][0] - b <= .85
+        prefix = cues[index-1][2].split() if left else []
+        suffix = cues[index+1][2].split() if right else []
+        start = cues[index-1][0] if left else a
+        end = cues[index+1][1] if right else b
+        if end - start > 26:
+            return accepted
+        length = min(len(reduced), len(aligned)) / RATE
+        sequence = prefix + words + suffix
+        first = self.candidate(reduced, max(0, start-.4), min(length,end+.42), sequence, language)
+        second = self.candidate(aligned, max(0, start-.7), min(length,end+.55), sequence, language)
+        if len(first) != len(sequence) or len(second) != len(sequence):
+            return accepted
+        proposals = []
+        for k in range(len(words)):
+            x, y, p = first[len(prefix)+k]
+            u, v, q = second[len(prefix)+k]
+            if min(p,q) < .25 or abs(x-u) > .14 or abs(y-v) > .18:
+                continue
+            begin, stop = round((x+u)/2, 2), round((y+v)/2, 2)
+            # Keep the legacy cue as a guard and abstain on implausibly short spans.
+            if max(0, a-.08) <= begin and stop <= min(length, b+.08) and stop-begin >= .075:
+                proposals.append([k, begin, stop])
+        return merge_word_gaps(accepted, proposals)
+
+    def align(self, original, backing, reference, *, fill_gaps=False):
         """Return sparse word timings indexed by original cue and whitespace token."""
         vocal, back = (decode(path.read_bytes()) for path in (original, backing))
         shift = round(reference["offset"] * RATE)
@@ -92,10 +148,21 @@ class WordAligner:
         for i, (a, b, line) in enumerate(reference["lines"]):
             words = re.findall(r"\S+", line)
             if not words or b-a > 26:
+                if fill_gaps and (saved := reference.get("words", {}).get(str(i))):
+                    output[str(i)] = saved
                 continue
             he = len(re.findall(r"[\u0590-\u05ff]", line))
             en = len(re.findall(r"[A-Za-z]", line))
             lang = "he" if he > en else "en"
+            if fill_gaps:
+                previous = reference.get("words", {}).get(str(i), [])
+                row = previous
+                if len(previous) < len(words):
+                    candidates = self.recover(reduced, aligned, reference["lines"], i, words, lang, previous)
+                    row = keep_recovered_words(reference, i, candidates)
+                if row:
+                    output[str(i)] = row
+                continue
             first = self.candidate(reduced, max(0, a-.65), min(len(reduced)/RATE, b+.65), words, lang)
             second = self.candidate(aligned, max(0, a-.95), min(len(aligned)/RATE, b+.8), words, lang)
             row = []
@@ -122,6 +189,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("ids", nargs="+")
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--fill-gaps", action="store_true", help="Keep published word timings and recheck missing spans")
     args = parser.parse_args()
     catalog = json.loads(Path("public/catalog.json").read_text(encoding="utf8"))
     aligner = WordAligner(args.device)
@@ -131,9 +199,9 @@ def main():
         if not song.get("ref"):
             continue
         reference = json.loads(Path("public"+song["ref"]).read_text(encoding="utf8"))
-        result = aligner.align(Path("public"+song["original"]["url"]), Path("public"+song["back"]["url"]), reference)
+        result = aligner.align(Path("public"+song["original"]["url"]), Path("public"+song["back"]["url"]), reference, fill_gaps=args.fill_gaps)
         Path(".cache").mkdir(exist_ok=True)
-        Path(".cache", song["id"]+".words.json").write_text(json.dumps(result), encoding="utf8")
+        Path(".cache", song["id"]+(".gap-words.json" if args.fill_gaps else ".words.json")).write_text(json.dumps(result), encoding="utf8")
         print(song["id"], len(result), sum(map(len,result.values())), flush=True)
 
 

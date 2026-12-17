@@ -695,3 +695,30 @@ aside {
 .detail .lyrics h2 {
   font-size: 1.1rem;
 }
+
+.audio-diagnostics {
+  text-align: start;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.9rem;
+}
+.audio-diagnostics summary {
+  cursor: pointer;
+}
+.audio-diagnostics dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.65rem;
+  margin-block: 0.75rem;
+}
+.audio-diagnostics dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+.audio-diagnostics p {
+  margin: 0.4rem 0;
+  font-size: 0.85rem;
+}

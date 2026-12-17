@@ -3,6 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   detector,
+  pitchObserver,
+  pitchDeviation,
   PerformanceScore,
   frame,
   newer,
@@ -85,4 +87,33 @@ test("voiced wrong notes earn no timing or sustain credit", () => {
     duration: 0,
     score: 0,
   });
+});
+
+test("live observation rejects tiny periodic signals and explains octave folding", () => {
+  const observe = pitchObserver(2048);
+  const quiet = tone(440)
+    .slice(0, 2048)
+    .map((sample) => sample * 0.001);
+  assert.ok(detector(2048)(quiet, 48000) > 0);
+  const rejected = observe(quiet, 48000);
+  assert.equal(rejected.rejection, "level");
+  assert.equal(rejected.midi, 0);
+  assert.ok(Math.abs(rejected.hz - 440) < 1);
+  const accepted = observe(tone(220).slice(0, 2048), 48000);
+  assert.ok(Math.abs(accepted.midi - 57) < 0.02);
+  assert.deepEqual(pitchDeviation(57, 69), { raw: -1200, folded: 0 });
+});
+
+test("published tolerance retains meaningful semitone discrimination", () => {
+  for (const [cents, score] of [
+    [50, 100],
+    [75, 70],
+    [100, 30],
+    [125, 0],
+    [1200, 100],
+  ]) {
+    const performance = new PerformanceScore(Array(25).fill(69));
+    for (let i = 0; i < 25; i++) performance.add(i, 69 + cents / 100);
+    assert.equal(performance.grade().score, score);
+  }
 });

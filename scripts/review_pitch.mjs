@@ -1,7 +1,12 @@
 /** Offline second opinion for Praat references. The importer pipes a mono
  * float32 vocal estimate at 16 kHz. This module is never bundled. */
 import { readFileSync } from "node:fs";
-import { detector, PerformanceScore, frame } from "../src/core.ts";
+import {
+  detector,
+  pitchObserver,
+  PerformanceScore,
+  frame,
+} from "../src/core.ts";
 
 const notes = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const pcm = readFileSync(0);
@@ -60,7 +65,47 @@ function validate() {
   );
 }
 
-if (process.argv.includes("--validate")) {
+/** Compare the live level gate and clock errors using the same residual and guide. */
+function diagnose() {
+  const observe = pitchObserver(684);
+  const old = new PerformanceScore(notes);
+  const live = new PerformanceScore(notes);
+  const offsets = [-40, -20, 0, 20, 40, 80, 200].map((ms) => [
+    ms,
+    new PerformanceScore(notes),
+  ]);
+  let eligible = 0;
+  let octaveDifferences = 0;
+  let removed = 0;
+  for (let i = 0; i < notes.length; i++) {
+    const start = i * 640 + 320 - 342;
+    if (!notes[i] || start < 0 || start + 684 > samples.length) continue;
+    const window = samples.subarray(start, start + 684);
+    const before = detect(window, 16000);
+    const after = observe(window, 16000).midi;
+    eligible++;
+    if (before && Math.abs(Math.abs(before - notes[i]) - 12) <= 0.75)
+      octaveDifferences++;
+    if (before && !after) removed++;
+    old.add(i, before);
+    live.add(i, after);
+    for (const [ms, score] of offsets) score.add(i, estimate(i, ms * 16));
+  }
+  return {
+    eligible,
+    octaveDifferences,
+    removed,
+    before: old.grade().score,
+    after: live.grade().score,
+    offsetsMs: Object.fromEntries(
+      offsets.map(([ms, score]) => [ms, score.grade().score]),
+    ),
+  };
+}
+
+if (process.argv.includes("--diagnostics")) {
+  process.stdout.write(JSON.stringify(diagnose()));
+} else if (process.argv.includes("--validate")) {
   process.stdout.write(JSON.stringify(validate()));
 } else {
   const reviewed = notes.map((note, index) => {
