@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1 — 2026-12-17
+
+- Added optional live audio diagnostics and an octave-aligned microphone trace against the pitch guide.
+- Applied a −48 dBFS live RMS floor and recovered 242 additional lyric word spans.
+- Embedded measured audio engineering figures, score sensitivity and synchronization results in the project README.
+
 ## 1.4.0 — 2026-12-17
 
 - Added playback-synchronized purple word highlighting and offline lyric timing review in Album Manager.

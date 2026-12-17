@@ -1,1 +1,1 @@
-{"version":"1.4.0","releaseDate":"2026-12-17","changelog":["Added smooth word highlighting to karaoke lyrics and offline timing tools to Album Manager."]}
+{"version":"1.4.1","releaseDate":"2026-12-17","changelog":["Added live microphone diagnostics and a pitch trace alongside the reference.","Reduced quiet-signal scoring with an RMS gate and recovered 242 lyric word timings."]}

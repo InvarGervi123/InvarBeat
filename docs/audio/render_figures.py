@@ -178,6 +178,29 @@ def render_words(ref, voice, landmarks):
     save(fig,"forced-alignment")
 
 
+def render_latency():
+    """Plot the already measured scores in the diagnostics report."""
+    report = (ROOT / "docs/audio/diagnostics.md").read_text(encoding="utf8")
+    tracks = [("My Name Is Yoav", "My Name Is Yoav", PURPLE, "o"),
+              ("נוסע ברכבי", "Nosea Berekhbi", PALE, "s"),
+              ("בואי תמי", "Boi Tami", "#c084fc", "D")]
+    rows = {parts[0].strip(): parts for line in report.splitlines() if line.startswith("|")
+            for parts in [line.split("|")[1:-1]] if len(parts) == 6}
+    fig, ax = plt.subplots(figsize=(8, 3.55), layout="constrained")
+    for title, label, color, marker in tracks:
+        score, earlier, later = rows[title][3:]
+        center = int(score.rsplit("→", 1)[1])
+        ax.plot([-40, 0, 40], [int(earlier), center, int(later)], color=color,
+                marker=marker, linewidth=1.5, alpha=.93, label=label)
+    ax.set(title="Scoring sensitivity to replay window displacement",
+           xlabel="Replay-window displacement from guide (ms)",
+           ylabel="Score (out of 100)", xticks=[-40, 0, 40], ylim=(0, 106))
+    ax.grid(alpha=.55)
+    ax.legend(loc="lower center", ncols=3, facecolor="#000000",
+              edgecolor="#3f3f46", labelcolor="#fafafa", fontsize=9)
+    save(fig, "latency-sensitivity")
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spectrogram-cache", type=Path, default=ROOT / ".cache")
@@ -192,6 +215,7 @@ def main():
     render_signal(hebrew,master,backing,voice)
     render_benchmark(english,hebrew,landmarks)
     render_words(english,english_voice,landmarks)
+    render_latency()
 
 
 if __name__ == "__main__":

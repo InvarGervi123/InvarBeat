@@ -12,8 +12,82 @@ Created & Developed by Invar Gervi
 | [Offline DSP](docs/audio/dsp.md) | Waveform comparisons, vocal spectrograms, FFT parameters and guide pitch |
 | [Playback, scoring and WAV export](docs/audio/runtime.md) | Clock mapping, microphone calibration and scoring equations |
 | [Forced alignment and benchmarks](docs/audio/alignment.md) | Word timing, bidirectional lyrics, measured errors and reproduction commands |
+| [Microphone diagnostics](docs/audio/diagnostics.md) | Live readout, controlled tone tests, latency sensitivity and lyric gap recovery |
 
-The v1.4.0 pilot reduced mean phrase-onset error from **268 to 113 ms** on the English track and **429 to 123 ms** on the Hebrew track. The [methodology and underlying measurements](docs/audio/alignment.md#lyric-onset-pilot) cover 13 manually marked entrances.
+## Audio architecture
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"background":"#000000","primaryColor":"#181022","primaryTextColor":"#fafafa","primaryBorderColor":"#a855f7","lineColor":"#a855f7","clusterBkg":"#100915","clusterBorder":"#6b21a8","edgeLabelBackground":"#181022"}}}%%
+flowchart LR
+    subgraph Offline["Maintainer computer"]
+        Pair["Original + instrumental"] --> DSP["16 kHz alignment, vocal estimate and guide pitch"]
+        Cues["Original lyric cues"] --> Align["Forced word alignment"]
+        DSP --> Align
+        DSP --> Guide["Released pitch JSON"]
+        Align --> Words["Released timestamps"]
+    end
+    subgraph Browser["Player browser"]
+        Clock["Instrumental playback clock"] --> Display["Purple lyric sweep"]
+        Words --> Display
+        Clock --> Frame["Latency-compensated pitch frame"]
+        Mic["Microphone → Pitchy"] --> Frame
+        Guide --> Frame
+        Frame --> Score["Live score and diagnostics"]
+        Mic --> WAV["Local WAV export"]
+    end
+```
+
+## Signal chain evidence
+
+![Three waveforms on the same instrumental clock, with amplitude and time in seconds](docs/audio/assets/waveform-comparison.webp)
+
+**Waveforms · נוסע ברכבי, 2.50–8.20 s.** The aligned original, instrumental and backing-reduced vocal estimate use the same amplitude scale. Each plotted bucket preserves the minimum and maximum over 10 ms. Pair offsets come from FFT cross-correlation on 16 kHz mono PCM.
+
+![Aligned original and vocal estimate spectrograms with frequency in kHz, time in seconds and magnitude in dB](docs/audio/assets/vocal-spectra.webp)
+
+**Spectrograms · the same excerpt.** The display uses a 320-sample Hann window and 5 ms hop. Backing reduction uses a 1,024-sample Hann window and 256-sample hop. Its mask attenuates shared spectral energy while retaining the original phase. See the full [DSP derivation and parameters](docs/audio/dsp.md).
+
+![Published guide pitch with MIDI note on the vertical axis and instrumental time in seconds on the horizontal axis](docs/audio/assets/pitch-curve.webp)
+
+**Guide pitch · the same excerpt.** Praat proposes pitch every 40 ms. Pitchy supplies a second, period-based estimate, and frames without agreement remain unscored. Frequency in Hz maps to MIDI via $m=69+12\log_2(f/440)$.
+
+## Word timing and measured onset error
+
+![English word timing spans in purple against the residual waveform, with time in seconds and legacy and manual onset markers](docs/audio/assets/forced-alignment.webp)
+
+The bilingual aligner compares the aligned original with a backing-reduced estimate. The dashed line marks the legacy cue onset and the dotted line marks the hand-marked acoustic entrance. Accepted word spans drive the sweep from each word's reading edge. In mixed cues, Hebrew and English can fill in opposite directions within the same line.
+
+![Signed synchronization errors in milliseconds by cue, for English and Hebrew, before and after alignment](docs/audio/assets/synchronization-errors.webp)
+
+| Track | Manually marked entrances | Legacy MAE | Aligned MAE |
+| --- | ---: | ---: | ---: |
+| My Name Is Yoav | 6 | 268 ms | 113 ms |
+| נוסע ברכבי | 7 | 429 ms | 123 ms |
+
+The pilot compares first-word onsets against hand-marked spectrogram landmarks using $\mathrm{MAE}=\frac{1}{N}\sum_i|t_i-t_i^*|$. A missing first-word estimate falls back to the legacy cue and retains its error. v1.4.1 recovered **242** additional word spans, raising coverage from **1,127 to 1,369 of 2,038 words** across 11 songs. The 13 phrase-onset results held steady. They measure phrase entrances, and the additional interior boundaries still need independent verification. [Methodology, benchmark data and reproduction](docs/audio/alignment.md)
+
+<details>
+<summary>Original onset-review spectrograms</summary>
+
+| English | Hebrew |
+| --- | --- |
+| ![English hand-marking panels with cue indices and time in seconds](docs/audio/assets/onset-review-en.webp) | ![Hebrew hand-marking panels with cue indices and time in seconds](docs/audio/assets/onset-review-he.webp) |
+
+</details>
+
+## Microphone diagnostics and latency
+
+**Audio diagnostics** shows mic level in dBFS, detected and expected pitch in Hz, confidence, latency in milliseconds, and raw and octave-folded deviation in cents. The white trace follows accepted microphone pitch against the purple guide. The **−48 dBFS RMS** floor rejected the −70 dBFS tone and −50 dBFS hum in controlled tests, with no accepted frames removed in the three source replays.
+
+![Replay scores out of 100 at minus 40, zero and plus 40 milliseconds of analysis-window displacement, with one series per track](docs/audio/assets/latency-sensitivity.webp)
+
+| Track | −40 ms | Centered | +40 ms |
+| --- | ---: | ---: | ---: |
+| My Name Is Yoav | 71 | 98 | 86 |
+| נוסע ברכבי | 73 | 99 | 79 |
+| בואי תמי | 24 | 99 | 33 |
+
+Lyrics follow the media clock directly. The scorer selects the guide frame at $i=\lfloor(t_{\mathrm{backing}}-d-1024/F_s)/0.04\rfloor$, where $d$ is calibrated delay in seconds and $F_s$ is the analyser sample rate in Hz. The 1,024-sample term places the observation at the center of its 2,048-sample window. These replays use source-derived vocals and measure score sensitivity to window displacement. They cannot establish physical-device latency or independent singer accuracy. [Diagnostics and replay commands](docs/audio/diagnostics.md) · [Scoring and calibration formulas](docs/audio/runtime.md)
 
 ## Install and develop
 
