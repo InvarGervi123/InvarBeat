@@ -1,4 +1,8 @@
-# Changelog
+
+## 1.5.1 — 2026-12-17
+
+- Kept the app palette under its theme switch and used black for the installed app’s launch chrome.
+- Made mobile karaoke more compact, with white dark-theme lyrics and A/B controls behind Practice.
 
 ## 1.5.0 — 2026-12-17
 

@@ -1,5 +1,7 @@
 /* Shared surfaces, controls and theme tokens */
 :root {
+  /* Opt out of Chrome Auto Dark Theme while the app owns the palette. */
+  color-scheme: only light;
   font-family: "Outfit Variable", "Heebo Variable", sans-serif;
   --space-1: 4px;
   --space-2: 8px;
@@ -355,6 +357,10 @@ dialog::backdrop {
 }
 .game p {
   color: #d8c8e6;
+}
+:root[data-theme="dark"] .lyrics h2,
+:root[data-theme="dark"] .lyrics p {
+  color: #ffffff;
 }
 .game canvas {
   width: 100%;
@@ -776,4 +782,80 @@ aside {
   min-inline-size: 0;
   overflow-wrap: anywhere;
   line-height: 1.25;
+}
+
+.practice-toggle {
+  display: none;
+}
+.loop-controls {
+  display: contents;
+}
+
+@media (max-width: 880px) {
+  .game.panel {
+    padding: var(--space-2);
+  }
+  .game:fullscreen {
+    min-block-size: 100dvh;
+    padding: max(var(--space-2), env(safe-area-inset-top))
+      max(var(--space-2), env(safe-area-inset-right))
+      max(var(--space-2), env(safe-area-inset-bottom))
+      max(var(--space-2), env(safe-area-inset-left));
+  }
+  .game .row,
+  .game .score-strip {
+    margin-block: 0 var(--space-2);
+  }
+  .game canvas {
+    display: block;
+    height: clamp(72px, 17vh, 130px);
+    height: clamp(72px, 17dvh, 130px);
+    border-radius: var(--space-2);
+  }
+  .game .score-strip {
+    gap: var(--space-5);
+  }
+  .game .score-strip dd {
+    font-size: 1.25rem;
+  }
+  .game .lyrics {
+    min-height: 0;
+    margin-block: var(--space-2);
+  }
+  .game .lyrics h2 {
+    font-size: clamp(1.125rem, 5vw, 1.5rem);
+  }
+  .game .lyrics p {
+    font-size: var(--text-small);
+    margin-block: var(--space-1) 0;
+  }
+  .game .audio-diagnostics {
+    margin-block: var(--space-1) 0;
+  }
+  .game button {
+    min-height: var(--control-height);
+    padding: var(--space-2);
+    font-size: var(--text-small);
+    line-height: 1.2;
+  }
+  .practice-toggle {
+    display: inline-flex;
+  }
+  .loop-controls[data-open="false"] {
+    display: none;
+  }
+  .loop-controls[data-open="true"] {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .karaoke-actions {
+    gap: var(--space-1);
+  }
+  .karaoke-actions svg {
+    display: none;
+  }
 }

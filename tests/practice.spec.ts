@@ -6,7 +6,7 @@ for (const mobile of [false, true]) {
     test.use(
       mobile
         ? {
-            viewport: { width: 375, height: 700 },
+            viewport: { width: 375, height: 540 },
             hasTouch: true,
             isMobile: true,
           }
@@ -26,6 +26,20 @@ for (const mobile of [false, true]) {
         }),
       );
       await page.context().grantPermissions(["microphone"]);
+      if (mobile) {
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send("Emulation.setAutoDarkModeOverride", { enabled: true });
+        await page.goto("/");
+        await expect(page.locator("html")).toHaveCSS(
+          "color-scheme",
+          "light only",
+        );
+        await expect(page.locator("html")).toHaveCSS(
+          "background-color",
+          "rgb(245, 245, 239)",
+        );
+        await page.getByRole("button", { name: "Toggle theme" }).click();
+      }
       await page.goto("/?song=" + song.id);
       await page.getByText("Start karaoke", { exact: true }).click();
       await page.getByText("Enable mic & sing", { exact: true }).click();
@@ -38,6 +52,27 @@ for (const mobile of [false, true]) {
       await page.getByRole("button", { name: "Skip intro" }).click();
       await expect.poll(clock).toBeGreaterThan(3.5);
       await expect(page.locator(".lyrics h2")).toHaveText("שלום practice");
+      if (mobile) {
+        await expect(page.locator(".game canvas")).toHaveCSS(
+          "background-color",
+          "rgb(0, 0, 0)",
+        );
+        await expect(page.locator(".lyrics h2")).toHaveCSS(
+          "color",
+          "rgb(255, 255, 255)",
+        );
+        await expect(page.locator(".karaoke-actions .primary")).toHaveCSS(
+          "background-color",
+          "rgb(168, 85, 247)",
+        );
+        await expect(
+          page.getByRole("button", { name: "Finish and save" }),
+        ).toBeInViewport({ ratio: 1 });
+        expect(
+          (await page.locator(".game canvas").boundingBox())!.height,
+        ).toBeLessThan(100);
+        await expect(page.getByRole("button", { name: "Set A" })).toBeHidden();
+      }
       await page.getByRole("button", { name: "Pause", exact: true }).click();
       if (mobile) {
         await seek.scrollIntoViewIfNeeded();
@@ -51,6 +86,14 @@ for (const mobile of [false, true]) {
         await seek.focus();
         await seek.press("ArrowRight");
         await expect.poll(clock).toBeGreaterThan(8);
+      }
+      if (mobile) {
+        await page
+          .getByRole("button", { name: "Practice", exact: true })
+          .click();
+        await expect(
+          page.getByRole("button", { name: "Practice", exact: true }),
+        ).toHaveAttribute("aria-expanded", "true");
       }
       const a = await clock();
       await page.getByRole("button", { name: "Set A" }).click();

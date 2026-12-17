@@ -87,6 +87,7 @@ export function Game({
   const recording = useRef<TakeRecorder | null>(null);
   const finishing = useRef(false);
   const pass = useRef({ origin: 0, position: 0, end: 0, revision: 0 });
+  const [practiceOpen, setPracticeOpen] = useState(false);
   const [practice, setPractice] = useState(false);
   const [section, setSection] = useState<{ a: number; b?: number }>();
   const length = song.back!.duration;
@@ -490,32 +491,47 @@ export function Game({
               </button>
             )}
             <button
-              disabled={saving}
-              onClick={() => setSection({ a: audio.current!.currentTime })}
+              className="practice-toggle"
+              aria-expanded={practiceOpen}
+              aria-controls="karaoke-loop-controls"
+              onClick={() => setPracticeOpen(!practiceOpen)}
             >
-              {t("Set A", "קביעת A")}
+              {t("Practice", "אימון")}
+              {section?.b !== undefined && <span dir="ltr">A–B</span>}
             </button>
-            <button
-              disabled={saving || !section || time < section.a + 1}
-              onClick={() => {
-                if (!section) return;
-                setSection({ a: section.a, b: audio.current!.currentTime });
-                setPractice(true);
-              }}
+            <div
+              id="karaoke-loop-controls"
+              className="loop-controls"
+              data-open={practiceOpen}
             >
-              {t("Set B", "קביעת B")}
-            </button>
-            {section && (
-              <button disabled={saving} onClick={() => setSection(undefined)}>
-                {t("Clear loop", "ביטול לולאה")}
+              <button
+                disabled={saving}
+                onClick={() => setSection({ a: audio.current!.currentTime })}
+              >
+                {t("Set A", "קביעת A")}
               </button>
-            )}
-            {section && (
-              <span dir="ltr">
-                A {clock(section.a)}
-                {section.b !== undefined && " · B " + clock(section.b)}
-              </span>
-            )}
+              <button
+                disabled={saving || !section || time < section.a + 1}
+                onClick={() => {
+                  if (!section) return;
+                  setSection({ a: section.a, b: audio.current!.currentTime });
+                  setPractice(true);
+                }}
+              >
+                {t("Set B", "קביעת B")}
+              </button>
+              {section && (
+                <button disabled={saving} onClick={() => setSection(undefined)}>
+                  {t("Clear loop", "ביטול לולאה")}
+                </button>
+              )}
+              {section && (
+                <span dir="ltr">
+                  A {clock(section.a)}
+                  {section.b !== undefined && " · B " + clock(section.b)}
+                </span>
+              )}
+            </div>
           </div>
           {practice && (
             <p className="practice-status">
@@ -525,7 +541,7 @@ export function Game({
               )}
             </p>
           )}
-          <div className="actions">
+          <div className="actions karaoke-actions">
             <button
               className="primary"
               disabled={saving}
