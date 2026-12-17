@@ -1,5 +1,7 @@
 # InvarBeat architecture
 
+[Audio engineering handbook](docs/audio/README.md)
+
 The deployable artifact is a directory of static files. The maintainer builds the catalog offline. The browser downloads only the selected media, measures the player's input, and owns personal history. There is no account, upload, recording service, server score or remote inference.
 
 ## Modules and data flow
@@ -18,7 +20,7 @@ The deployable artifact is a directory of static files. The maintainer builds th
 | src/Updates.tsx | Check release metadata and postpone reloads during a session. |
 | src/style.css | Shared color tokens, components, breakpoints, RTL adjustments and motion preferences. |
 
-The navigation state lives in the root component. A direct link uses `/?song=<id>` and opens a detail dialog. Moving to karaoke unmounts the preview. A permission request belongs to one Input instance. Closing its context before the permission prompt resolves also stops any subsequently acquired track. Leaving a take releases the stream and cancels animation callbacks. Only the backing element's ended event saves a score.
+The navigation state lives in the root component. A direct link uses `/?song=<id>` and opens a detail dialog. Moving to karaoke unmounts the preview. A permission request belongs to one Input instance. Closing its context before the permission prompt resolves also stops any subsequently acquired track. Leaving a take releases the stream and cancels animation callbacks. The backing element's ended event saves a full take. Finish and save stores an incomplete take.
 
 ## Import contract
 

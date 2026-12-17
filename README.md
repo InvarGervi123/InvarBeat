@@ -1,8 +1,19 @@
 # InvarBeat
 
+<img src="public/icon-192.png" alt="InvarBeat purple waveform" width="80">
+
 Created & Developed by Invar Gervi
 
-A browser karaoke studio built with React, TypeScript, Vite, Pitchy and Web Audio. The private catalog contains 11 songs by Yam I Am Unfiltered. Playback, microphone analysis, history and sharing run on the client. No account or backend is required.
+**Browser karaoke with local microphone scoring, synchronized Hebrew and English lyrics, and downloadable takes.** InvarBeat uses React, TypeScript, Web Audio and Pitchy. The private catalog contains 11 songs by Yam I Am Unfiltered. The maintainer prepares the timing and pitch data offline.
+
+| Audio engineering guide | What you will find |
+| --- | --- |
+| [Architecture and data flow](docs/audio/README.md) | From offline catalog preparation to local playback and scoring |
+| [Offline DSP](docs/audio/dsp.md) | Waveform comparisons, vocal spectrograms, FFT parameters and guide pitch |
+| [Playback, scoring and WAV export](docs/audio/runtime.md) | Clock mapping, microphone calibration and scoring equations |
+| [Forced alignment and benchmarks](docs/audio/alignment.md) | Word timing, bidirectional lyrics, measured errors and reproduction commands |
+
+The v1.4.0 pilot reduced mean phrase-onset error from **268 to 113 ms** on the English track and **429 to 123 ms** on the Hebrew track. The [methodology and underlying measurements](docs/audio/alignment.md#lyric-onset-pilot) cover 13 manually marked entrances.
 
 ## Install and develop
 
@@ -15,7 +26,7 @@ npm run dev
 
 Open the localhost URL printed by Vite. Use localhost or HTTPS for microphone access. A phone visiting a desktop's plain HTTP LAN address may be unable to request permission. On Windows, stop any active preview before running npm ci to release native dependencies. Use a checkout where development tools have write access.
 
-Select a song to preview either mix. The download button saves the selected version under its original filename. Choose Start karaoke, use headphones and enable the mic. Aim the mint dot at the yellow melody. Octaves are interchangeable. If timing feels displaced, adjust the delay in Settings. For automatic measurement, temporarily disconnect headphones and play three pulses through speakers in a quiet room. Recheck after changing audio routes. Re-enable denied permissions through browser site settings.
+Select a song to preview either mix. The download button saves the selected version under its original filename. Choose Start karaoke, use headphones and enable the mic. Aim the white pitch marker at the purple guide melody. Octaves are interchangeable. If timing feels displaced, adjust the delay in Settings. For automatic measurement, temporarily disconnect headphones and play three pulses through speakers in a quiet room. Recheck after changing audio routes. Re-enable denied permissions through browser site settings.
 
 Use **Finish and save** to keep a partially played take and download the portion you recorded. Incomplete scores are stored in history and excluded from personal bests. Audio is available on the immediate results screen. My Records filters and sorts local results. Open a past result to download a card or share again. Web Share sends a PNG and text where supported. Copy text and Song link work separately. A song link opens the selection dialog without transmitting a performance. Clearing browser data removes personal records.
 

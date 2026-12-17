@@ -1,0 +1,105 @@
+{
+  "release": "1.1.0",
+  "source": ".cache/vocals4.log",
+  "scores": {
+    "871b19eb9f0c": {
+      "earlierWindow": 90,
+      "laterWindow": 97,
+      "offKey": 0,
+      "late": 41,
+      "compensated": 97,
+      "noise": 0,
+      "silence": 0
+    },
+    "8bc2baf2621b": {
+      "earlierWindow": 92,
+      "laterWindow": 93,
+      "offKey": 0,
+      "late": 27,
+      "compensated": 93,
+      "noise": 0,
+      "silence": 0
+    },
+    "612eb329f14c": {
+      "earlierWindow": 91,
+      "laterWindow": 92,
+      "offKey": 0,
+      "late": 34,
+      "compensated": 92,
+      "noise": 0,
+      "silence": 0
+    },
+    "f7977cf48f93": {
+      "earlierWindow": 93,
+      "laterWindow": 97,
+      "offKey": 0,
+      "late": 34,
+      "compensated": 97,
+      "noise": 0,
+      "silence": 0
+    },
+    "4f4a84b97183": {
+      "earlierWindow": 67,
+      "laterWindow": 83,
+      "offKey": 0,
+      "late": 6,
+      "compensated": 83,
+      "noise": 0,
+      "silence": 0
+    },
+    "a80def4cbe90": {
+      "earlierWindow": 83,
+      "laterWindow": 93,
+      "offKey": 0,
+      "late": 21,
+      "compensated": 93,
+      "noise": 0,
+      "silence": 0
+    },
+    "cc7d6a60dd98": {
+      "earlierWindow": 88,
+      "laterWindow": 92,
+      "offKey": 0,
+      "late": 33,
+      "compensated": 92,
+      "noise": 0,
+      "silence": 0
+    },
+    "a0e05155bffb": {
+      "earlierWindow": 85,
+      "laterWindow": 90,
+      "offKey": 0,
+      "late": 21,
+      "compensated": 90,
+      "noise": 0,
+      "silence": 0
+    },
+    "0bbdf5ba61ae": {
+      "earlierWindow": 84,
+      "laterWindow": 93,
+      "offKey": 0,
+      "late": 25,
+      "compensated": 93,
+      "noise": 0,
+      "silence": 0
+    },
+    "cac729832e48": {
+      "earlierWindow": 86,
+      "laterWindow": 93,
+      "offKey": 0,
+      "late": 22,
+      "compensated": 93,
+      "noise": 0,
+      "silence": 0
+    },
+    "511c0693297d": {
+      "earlierWindow": 88,
+      "laterWindow": 94,
+      "offKey": 0,
+      "late": 26,
+      "compensated": 94,
+      "noise": 0,
+      "silence": 0
+    }
+  }
+}
