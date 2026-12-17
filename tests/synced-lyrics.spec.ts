@@ -11,13 +11,12 @@ test("mixed lyric words follow pause, seeking and original-to-backing switches",
   await page.route("**" + song.ref, (route) =>
     route.fulfill({
       json: {
-        lines: [[4, 6, "שלום Hello!"]],
-        words: {
-          0: [
-            [0, 4, 4.6],
-            [1, 4.6, 6],
-          ],
-        },
+        lines: [
+          [4, 6, "שלום Hello!"],
+          [6, 7, "Bye להתראות"],
+        ],
+        words: { 0: [[0, 4, 4.6]], 1: [[0, 5.8, 6.3]] },
+        estimatedWords: { 0: [[1, 4.6, 6]] },
         offset: song.offset,
       },
     }),
@@ -37,6 +36,9 @@ test("mixed lyric words follow pause, seeking and original-to-backing switches",
   await expect(dialog.locator(".lyrics h2")).toHaveText("שלום Hello!");
   await expect(hebrew).toHaveCSS("direction", "rtl");
   await expect(english).toHaveCSS("direction", "ltr");
+  await expect(hebrew).toHaveAttribute("data-timing", "aligned");
+  await expect(english).toHaveAttribute("data-timing", "estimated");
+  await expect(english).toHaveCSS("text-decoration-style", "dashed");
   await expect.poll(percent).toBeCloseTo(50, 0);
   await dialog
     .getByRole("button", { name: "Instrumental", exact: true })
@@ -54,4 +56,29 @@ test("mixed lyric words follow pause, seeking and original-to-backing switches",
   await expect.poll(englishPercent).toBeCloseTo(28.57, 1);
   await dialog.getByRole("button", { name: "Play", exact: true }).click();
   await expect.poll(englishPercent).toBeGreaterThan(35);
+  await dialog.getByRole("button", { name: "Pause", exact: true }).click();
+  await player.evaluate((audio) => {
+    audio.currentTime = 5.9;
+  });
+  await expect(dialog.locator(".lyrics h2")).toHaveText([
+    "שלום Hello!",
+    "Bye להתראות",
+  ]);
+  const farewell = dialog.locator(".lyric-word").filter({ hasText: "להתראות" });
+  await expect(farewell).toHaveAttribute("data-timing", "estimated");
+  await player.evaluate((audio) => {
+    audio.currentTime = 6.65;
+  });
+  await expect(dialog.locator(".lyrics h2")).toHaveText("Bye להתראות");
+  await expect
+    .poll(() =>
+      farewell.evaluate((el) =>
+        parseFloat(el.style.getPropertyValue("--sung")),
+      ),
+    )
+    .toBeCloseTo(50, 0);
+  await player.evaluate((audio) => {
+    audio.currentTime = 4.3;
+  });
+  await expect.poll(percent).toBeCloseTo(50, 0);
 });

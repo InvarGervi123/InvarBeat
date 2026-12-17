@@ -722,3 +722,14 @@ aside {
   margin: 0.4rem 0;
   font-size: 0.85rem;
 }
+
+.lyric-word[data-timing="estimated"],
+.lyric-estimate-key {
+  text-decoration: underline dashed;
+  text-underline-offset: 0.18em;
+}
+
+.lyric-estimate-key {
+  display: block;
+  font-size: 0.7rem;
+}

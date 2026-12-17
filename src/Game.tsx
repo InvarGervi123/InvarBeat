@@ -344,6 +344,10 @@ export function Game({
           {ref && (
             <SyncedLyrics
               reference={ref}
+              estimatedLabel={t(
+                "Dashed underline: estimated timing",
+                "קו תחתי מקווקו: תזמון משוער",
+              )}
               media={() => audio.current}
               upcoming
             />

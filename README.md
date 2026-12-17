@@ -64,7 +64,7 @@ The bilingual aligner compares the aligned original with a backing-reduced estim
 | My Name Is Yoav | 6 | 268 ms | 113 ms |
 | נוסע ברכבי | 7 | 429 ms | 123 ms |
 
-The pilot compares first-word onsets against hand-marked spectrogram landmarks using $\mathrm{MAE}=\frac{1}{N}\sum_i|t_i-t_i^*|$. A missing first-word estimate falls back to the legacy cue and retains its error. v1.4.1 recovered **242** additional word spans, raising coverage from **1,127 to 1,369 of 2,038 words** across 11 songs. The 13 phrase-onset results held steady. They measure phrase entrances, and the additional interior boundaries still need independent verification. [Methodology, benchmark data and reproduction](docs/audio/alignment.md)
+The pilot compares first-word onsets against hand-marked spectrogram landmarks using $\mathrm{MAE}=\frac{1}{N}\sum_i|t_i-t_i^*|$. A missing first-word estimate falls back to the legacy cue and retains its error. v1.4.1 recovered **242** additional word spans, raising coverage from **1,127 to 1,369 of 2,038 words** across 11 songs. v1.4.2 reaches **2,038 of 2,038 visually timed words (100%)** by adding **669 dashed-underlined estimates**. The 1,369 existing spans and the measured 113 ms English and 123 ms Hebrew phrase-onset errors are unchanged. The pilot measures 13 phrase entrances. Interior-word timing accuracy remains unmeasured. [Methodology, benchmark data and reproduction](docs/audio/alignment.md)
 
 <details>
 <summary>Original onset-review spectrograms</summary>
@@ -139,7 +139,7 @@ Drafts and previews are held in `.cache/album-manager`. Push failures leave the 
 
 ### Word timing and review
 
-After generating the song reference, use **Align words** in Album Manager. The tool runs the local multilingual Whisper model against the original and a backing-reduced copy. Set `WHISPER_PATH` to the local model directory and optionally set `INVARBEAT_ALIGN_DEVICE=cuda`. Only consistent word timings are exported. Plain line cues remain available where the model is uncertain.
+After generating the song reference, use **Align words** in Album Manager. The tool runs the local multilingual Whisper model against the original and a backing-reduced copy. Set `WHISPER_PATH` to the local model directory and optionally set `INVARBEAT_ALIGN_DEVICE=cuda`. Only consistent word timings are exported as alignment anchors. Generating a reference with timed cues, previewing edits, and publishing automatically fill the remaining word spans from cue boundaries, syllable weights and cached vocal energy. The preview marks estimates with a dashed underline. This step needs no Whisper model.
 
 **Edit word times** shows the original text with zero-based cue and word numbers. Enter `[word, start, end]` on the instrumental clock. For manually verified phonemes, you can append interior anchors such as `[[seconds, fraction]]`. Each fraction is the position through the displayed word from its reading edge. Editing a cue invalidates its word times. Other cues retain their timings.
 

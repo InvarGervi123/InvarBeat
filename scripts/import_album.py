@@ -10,6 +10,11 @@ from scipy import signal
 import soundfile as sf
 import parselmouth
 
+if __package__:
+    from .lyric_estimates import FRAME_SECONDS, estimate_words
+else:
+    from lyric_estimates import FRAME_SECONDS, estimate_words
+
 RATE = 16000
 CACHE = Path(".cache")
 OUT = Path("public/songs")
@@ -214,6 +219,41 @@ def cached_reference(vocal, backing, device="cpu", *, transcribe=True):
     return reference if sum(bool(note) for note in reference["pitch"]) >= 25 else {}
 
 
+def vocal_envelope(vocal, backing, offset, *, residual=None):
+    """Cache backing-reduced RMS at 10 ms resolution by input bytes and lag."""
+    master, instrumental = vocal.read_bytes(), backing.read_bytes()
+    shift = round(offset * RATE)
+    key = "-".join(hashlib.sha256(data).hexdigest()[:24] for data in (master, instrumental))
+    CACHE.mkdir(exist_ok=True)
+    path = CACHE / f"{key}.{shift}.lyric-rms-v1.npy"
+    if path.exists():
+        return np.load(path, allow_pickle=False)
+    voice = residual
+    if voice is None:
+        voice = isolate(decode(master), decode(instrumental), shift)
+    hop = round(FRAME_SECONDS * RATE)
+    frames = np.pad(voice, (0, -len(voice) % hop)).reshape(-1, hop)
+    envelope = np.sqrt(np.mean(frames ** 2, axis=1))
+    with tempfile.NamedTemporaryFile(dir=CACHE, delete=False) as temporary:
+        np.save(temporary, envelope, allow_pickle=False)
+    Path(temporary.name).replace(path)
+    return envelope
+
+
+def add_word_estimates(reference, vocal, backing, seconds, *, residual=None):
+    """Derive display-only timing from current cues and anchors, replacing stale estimates."""
+    lines, words = reference["lines"], reference.get("words", {})
+    reference.pop("estimatedWords", None)
+    if any(a is not None and b is not None and a < b and
+           len(text.split()) > len(words.get(str(row), words.get(row, [])))
+           for row, (a, b, text) in enumerate(lines)):
+        envelope = vocal_envelope(vocal, backing, reference["offset"], residual=residual)
+        estimates = estimate_words(lines, words, seconds, envelope if envelope.size else None)
+        if estimates:
+            reference["estimatedWords"] = estimates
+    return reference
+
+
 def duration(data):
     """Count decoded samples because variable bitrate headers can misreport time."""
     audio, rate = sf.read(io.BytesIO(data), dtype='float32')
@@ -287,6 +327,7 @@ def run():
                 ref["lines"] = [
                     [round(a, 2), round(b, 2), text] for a, b, text in ref["lines"]
                 ]
+                add_word_estimates(ref, *paths, g["back"]["duration"])
                 song["offset"] = ref["offset"]
                 song["ref"] = "/songs/" + sid + ".json"
                 Path("public" + song["ref"]).write_text(

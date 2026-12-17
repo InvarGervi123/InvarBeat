@@ -404,6 +404,10 @@ export function Detail({
           <SyncedLyrics
             key={track.url}
             reference={previewLyrics}
+            estimatedLabel={t(
+              "Dashed underline: estimated timing",
+              "קו תחתי מקווקו: תזמון משוער",
+            )}
             media={() => players.current[active.current] ?? null}
             offset={track === s.original ? (s.offset ?? 0) : 0}
           />

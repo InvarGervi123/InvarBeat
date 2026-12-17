@@ -37,7 +37,10 @@ export type WordTiming = [
 export interface Reference {
   pitch: number[];
   lines: [number, number, string][];
+  /** Published alignment anchors, including manually reviewed timings. */
   words?: Record<number, WordTiming[]>;
+  /** Display-only estimates for tokens without published anchors. */
+  estimatedWords?: Record<number, WordTiming[]>;
   offset: number;
 }
 /** Percentages are stored independently so a record can be shared again offline. */

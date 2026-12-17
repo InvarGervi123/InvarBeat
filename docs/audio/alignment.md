@@ -25,7 +25,7 @@ The English example is cue **1** of My Name Is Yoav. The rectangles show release
 
 The aligner uses the Hebrew prompt when the line has more characters in the Hebrew Unicode block than ASCII Latin letters. Other lines use the English prompt. Both use the same multilingual tokenizer and the original word sequence, including code-switched words. The heuristic chooses a cue-level prompt. It does not identify language or phonemes per word.
 
-The app keeps the original cue text, punctuation and spacing. Each timed word uses browser bidirectional isolation, so Hebrew fills from the right and English from the left, including inside mixed lines. A sparse timing row has the form `[wordIndex, startSeconds, endSeconds]`. It can optionally carry manually verified interior anchors `[[seconds, fraction], ...]`. The display interpolates across a word between known endpoints or reviewed anchors. Missing word times retain plain cue text. The release contains word boundaries only, since the model output did not establish reliable phoneme landmarks.
+The app keeps the original cue text, punctuation and spacing. Each timed word uses browser bidirectional isolation, so Hebrew fills from the right and English from the left, including inside mixed lines. A sparse timing row has the form `[wordIndex, startSeconds, endSeconds]`. It can optionally carry manually verified interior anchors `[[seconds, fraction], ...]`. The display interpolates across a word between known endpoints or reviewed anchors. Since v1.4.2, gaps receive dashed-underlined display estimates. The release contains word boundaries only, since the model output did not establish reliable phoneme landmarks.
 
 Preferred input for review is a timed line cue on the instrumental clock. Album Manager can run the aligner locally, edit individual boundaries, and accept reviewed phoneme anchors. Changes to a cue's wording or time invalidate the old word timings for that cue.
 
@@ -39,7 +39,7 @@ Two tracks were measured before applying the method to all 11 songs. The labels 
 
 The panels use a **320-sample Hann STFT**, **240-sample overlap**, **5 ms hop** and an upper display limit of **6.5 kHz**. Panel labels are zero-based cue indices. The English review image includes two extra inspected windows outside the six benchmark labels.
 
-For each manually marked onset $t^*$, the legacy prediction is the shipped line start. The revised prediction is the first word's start when it survives the gates, otherwise the legacy line start. Thus a missing first-word estimate retains its original error. The metric is $\mathrm{MAE}=\frac{1}{N}\sum_i |t_i-t_i^*|$.
+For each manually marked onset $t^*$, the legacy prediction is the shipped line start. The revised prediction is the first word's start when it survives the gates, otherwise the legacy line start. The original benchmark treated rejected first words as the legacy cue start. The metric is $\mathrm{MAE}=\frac{1}{N}\sum_i |t_i-t_i^*|$.
 
 | Song | Marked entrances | Legacy MAE | Released MAE |
 | --- | ---: | ---: | ---: |
@@ -49,6 +49,22 @@ For each manually marked onset $t^*$, the legacy prediction is the shipped line 
 ![Signed onset errors before and after for each measured cue](assets/synchronization-errors.webp)
 
 Negative error means the display starts before the hand-marked acoustic entrance. Hollow purple circles show fallback to legacy timing. Both songs passed the benchmark threshold of a **25% MAE reduction**. The v1.4.0 release contained **1,127 timed words out of 2,038 whitespace tokens**. A later pass recovered 242 additional word spans. [Gap recovery](diagnostics.md#recovering-missing-words) The pilot measures a small set of entrances on two tracks. It provides no album-wide word or phoneme error estimate, and accompanying instruments or layered voices can bias both audio views.
+
+## Visual coverage in v1.4.2
+
+| Catalog measure | v1.4.1 | v1.4.2 |
+| --- | ---: | ---: |
+| Existing alignment anchors | 1,369 | 1,369 |
+| Display-only word estimates | 0 | 669 |
+| Words with a display span | 1,369 / 2,038 (67.2%) | 2,038 / 2,038 (100%) |
+
+For each missing run, choose the preceding word's end and the following word's start as bounds. Use the line start or end when there is no anchor on that side. The share of the interval assigned to each word starts from a syllable heuristic. English uses vowel groups with a silent-e adjustment. Hebrew uses vowel marks when available and letter count otherwise. Mixed cues are handled token by token.
+
+Internal boundary fractions are mapped through the inverse of $F(t)=0.65U(t)+0.35E(t)$, where $U(t)$ is normalized elapsed time and $E(t)$ is cumulative capped RMS mass within the gap. RMS uses 10 ms frames of the 16 kHz backing-reduced signal, capped at the gap's 90th percentile. Quiet gaps use the duration prior alone. The envelope is cached by the two recording hashes and the signed offset in samples. In packed gaps the algorithm can borrow up to 180 ms from the end of a preceding anchor or the start of a following anchor, bounded by 45% of that word's duration. Three catalog estimates overlap existing spans under this rule. The renderer can also show concurrent cues when their word spans overlap.
+
+The dash-marked estimates have no per-word or phoneme accuracy claim. Bleed, unpointed Hebrew and unreliable line boundaries can all affect them. Comparing the released display's first word with the same 13 hand-marked entrances still yields 113 ms MAE for English and 123 ms for Hebrew. These marks measure phrase starts on two songs. No independently labeled estimate set exists for the 669 added interior and edge spans.
+
+Recreate the catalog display timings with `python -m scripts.align_words --visual-only all` and check coverage and the pilot with the test command below. This uses existing cues and anchors and never runs Whisper. A new import and Album Manager publication use the same estimation code.
 
 ## Scoring replay
 

@@ -44,7 +44,18 @@ class ManagerTests(unittest.TestCase):
             draft.generate(song)
             self.assertEqual(analyze.call_args.kwargs, {"transcribe": False})
         draft.validate()
-        self.assertIn("שלום", draft.preview(song).read_text(encoding="utf8"))
+        preview = draft.preview(song).read_text(encoding="utf8")
+        self.assertIn("שלום", preview)
+        self.assertIn('const estimates = {"0": [[0, 0.0, 1.0]]}', preview)
+        put, _ = draft.release_files("1.0.1", "2026-12-17", "Fixture")
+        public_ref = put[Path("public" + song["ref"])]
+        self.assertEqual(public_ref["estimatedWords"], {"0": [[0, 0, 1]]})
+        # A reviewed correction supersedes its estimate automatically.
+        draft.save_word_timings(song, {"0": [[0, .1, .9]]})
+        put, _ = draft.release_files("1.0.1", "2026-12-17", "Fixture")
+        public_ref = put[Path("public" + song["ref"])]
+        self.assertEqual(public_ref["words"], {"0": [[0, .1, .9]]})
+        self.assertNotIn("estimatedWords", public_ref)
         self.assertEqual(CatalogDraft().lyrics(song), [[0, 1, "שלום"]])
         self.assertEqual(json.loads(Path("public/catalog.json").read_text()), [])
         draft.change_audio(song, "original", None)

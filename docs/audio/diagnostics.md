@@ -40,7 +40,7 @@ The table uses backing-reduced estimates from the original recordings. Replay wi
 
 The first alignment pass can lose words when forced tokens stick to a clip boundary, the two audio views disagree, or confidence is low. The gap pass retries with altered clip margins and nearby supplied lyric context where available. It requires both views to reach **0.25** token confidence and agree within **140 ms** on start and **180 ms** on end. It keeps every published timing and accepts only proposals inside the cue and compatible with its existing and neighboring word spans.
 
-Coverage rose from **1,127 to 1,369 of 2,038 words** across 11 tracks, or **55.3% → 67.2%**. The 13 existing phrase landmarks still measure **113 ms** English and **123 ms** Hebrew MAE after alignment. Those landmarks do not verify the added interior-word boundaries. The candidate views share a recording and model, and ambiguous words still use plain cue text.
+Coverage rose from **1,127 to 1,369 of 2,038 words** across 11 tracks, or **55.3% → 67.2%**. The 13 existing phrase landmarks still measure **113 ms** English and **123 ms** Hebrew MAE after alignment. Those landmarks do not verify the added interior-word boundaries. The candidate views share a recording and model. Since v1.4.2, ambiguous words receive visibly marked display estimates from a separate timing pass. [Visual coverage and limits](alignment.md#visual-coverage-in-v142)
 
 ### Reproduce
 

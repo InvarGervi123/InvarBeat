@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.2 — 2026-12-17
+
+- Added clearly marked lyric timing estimates for all 669 words without published spans, reaching visual coverage for all 2,038 catalog words.
+- Kept existing lyric text and anchors, and kept both cues visible when word spans overlap during playback.
+- Applied the same cached offline estimation to new imports, Album Manager previews and published corrections.
+
 ## 1.4.1 — 2026-12-17
 
 - Added optional live audio diagnostics and an octave-aligned microphone trace against the pitch guide.

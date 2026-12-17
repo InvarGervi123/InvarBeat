@@ -11,7 +11,7 @@ import re
 
 import numpy as np
 
-from .import_album import RATE, decode, isolate
+from .import_album import RATE, add_word_estimates, decode, isolate, vocal_envelope
 
 
 def acoustic_onset(samples, anchor):
@@ -144,6 +144,7 @@ class WordAligner:
         front = max(0, -shift)
         aligned = np.pad(vocal, (front, len(back)))[body:body+len(back)]
         reduced = isolate(vocal, back, shift)
+        vocal_envelope(original, backing, reference["offset"], residual=reduced)
         output = {}
         for i, (a, b, line) in enumerate(reference["lines"]):
             words = re.findall(r"\S+", line)
@@ -190,16 +191,29 @@ def main():
     parser.add_argument("ids", nargs="+")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--fill-gaps", action="store_true", help="Keep published word timings and recheck missing spans")
+    parser.add_argument("--visual-only", action="store_true", help="Refresh published visual estimates without running Whisper")
     args = parser.parse_args()
+    if args.visual_only and args.fill_gaps:
+        parser.error("--visual-only and --fill-gaps are mutually exclusive")
     catalog = json.loads(Path("public/catalog.json").read_text(encoding="utf8"))
-    aligner = WordAligner(args.device)
+    aligner = None if args.visual_only else WordAligner(args.device)
     for song in catalog:
         if "all" not in args.ids and song["id"] not in args.ids:
             continue
         if not song.get("ref"):
             continue
-        reference = json.loads(Path("public"+song["ref"]).read_text(encoding="utf8"))
-        result = aligner.align(Path("public"+song["original"]["url"]), Path("public"+song["back"]["url"]), reference, fill_gaps=args.fill_gaps)
+        path = Path("public" + song["ref"])
+        reference = json.loads(path.read_text(encoding="utf8"))
+        original, backing = (Path("public" + song[role]["url"]) for role in ("original", "back"))
+        if args.visual_only:
+            add_word_estimates(reference, original, backing, song["back"]["duration"])
+            path.write_text(json.dumps(reference, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
+            anchored = sum(map(len, reference.get("words", {}).values()))
+            estimated = sum(map(len, reference.get("estimatedWords", {}).values()))
+            total = sum(len(text.split()) for _, _, text in reference["lines"])
+            print(f"{song['id']}: {anchored} anchored + {estimated} estimated / {total} tokens", flush=True)
+            continue
+        result = aligner.align(original, backing, reference, fill_gaps=args.fill_gaps)
         Path(".cache").mkdir(exist_ok=True)
         Path(".cache", song["id"]+(".gap-words.json" if args.fill_gaps else ".words.json")).write_text(json.dumps(result), encoding="utf8")
         print(song["id"], len(result), sum(map(len,result.values())), flush=True)

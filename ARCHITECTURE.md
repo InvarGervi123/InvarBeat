@@ -52,7 +52,7 @@ Source-matched replay checks exercise real aligned vocal estimates, with analysi
 
 ## Lyric timing
 
-The shipped cue text and line bounds remain the source for fallback display. Optional `words` entries map a zero-based cue number to sparse word timing tuples indexed by whitespace. The browser samples the media element clock directly and subtracts the signed original-mix offset for the vocal preview. Each word resolves its own reading direction and sweeps from that edge. Reviewed intra-word anchors are optional.
+The shipped cue text and line bounds remain the source for fallback display. Optional `words` entries map a zero-based cue number to sparse word timing tuples indexed by whitespace. The browser samples the media element clock directly and subtracts the signed original-mix offset for the vocal preview. Each word resolves its own reading direction and sweeps from that edge. Reviewed intra-word anchors are optional. A separate `estimatedWords` map completes sparse `words` using neighboring anchors, language-dependent syllable weights and a cached 10 ms backing-reduced RMS envelope. The browser identifies these estimates with dashed underlines, preserves overlapping cue tails and falls back to bounded linear interpolation for local lyric edits. Original cue strings and supported anchors remain the authoritative text and timings.
 
 The offline aligner applies the existing instrumental alignment and compares forced Whisper alignment in two views of the same recording. Agreement and decoder confidence gate publication. An isolated acoustic attack can supply the first word boundary when the following boundary is agreed. Whisper timing tokens do not establish phoneme boundaries.
 

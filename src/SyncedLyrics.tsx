@@ -1,36 +1,79 @@
-/** Render supplied text verbatim. Advance from the media clock, independently
- * of microphone scoring and latency compensation. */
+/** Render the original cue text and paint each word from the media clock. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Reference, WordTiming } from "./core";
 
 type Props = {
   reference: Reference;
   media: () => HTMLAudioElement | null;
+  estimatedLabel: string;
   offset?: number;
   upcoming?: boolean;
 };
 
+type DisplayWord = { timing: WordTiming; estimated: boolean };
+
+/** Fill edits and older references locally without moving their existing anchors.
+ * New published songs already contain acoustic estimates from the offline pipeline. */
+function cueWords(reference: Reference, row: number): DisplayWord[] {
+  const [start, end, text] = reference.lines[row];
+  const count = text.match(/\S+/gu)?.length ?? 0;
+  const words = new Map<number, DisplayWord>();
+  for (const timing of reference.estimatedWords?.[row] ?? [])
+    words.set(timing[0], { timing, estimated: true });
+  for (const timing of reference.words?.[row] ?? [])
+    words.set(timing[0], { timing, estimated: false });
+
+  for (let first = 0; first < count; first++) {
+    if (words.has(first)) continue;
+    let next = first + 1;
+    while (next < count && !words.has(next)) next++;
+    const left = words.get(first - 1)?.timing;
+    const right = words.get(next)?.timing;
+    let a = left?.[2] ?? start;
+    let b = right?.[1] ?? end;
+    if (b - a < 0.04 && left) {
+      a = left[2] - Math.min(0.18, (left[2] - left[1]) * 0.45);
+      b = Math.max(b, left[2]);
+    } else if (b - a < 0.04 && right) {
+      a = right[1];
+      b = right[1] + Math.min(0.18, (right[2] - right[1]) * 0.45);
+    }
+    const step = (b - a) / (next - first);
+    for (let k = first; k < next; k++) {
+      words.set(k, {
+        timing: [k, a + step * (k - first), a + step * (k - first + 1)],
+        estimated: true,
+      });
+    }
+    first = next - 1;
+  }
+  return Array.from({ length: count }, (_, index) => words.get(index)!);
+}
+
+/** Keep both cues visible during real word-span overlaps, so neither is clipped. */
 export function SyncedLyrics({
   reference,
   media,
+  estimatedLabel,
   offset = 0,
   upcoming,
 }: Props) {
-  const [cue, setCue] = useState({ index: -1, active: false });
-  const nodes = useRef(new Map<number, HTMLSpanElement>());
-  const current = useRef(cue);
+  const [visible, setVisible] = useState({ active: [] as number[], next: -1 });
+  const current = useRef(visible);
+  const nodes = useRef(new Map<string, HTMLElement>());
   const getter = useRef(media);
   getter.current = media;
 
-  const bounds = useMemo(
+  const rows = useMemo(
     () =>
-      reference.lines.map(([start, end], i) => {
-        const words = reference.words?.[i];
-        const first = words?.[0];
-        return [
-          first?.[0] === 0 ? first[1] : start,
-          Math.max(end, words?.at(-1)?.[2] ?? end),
-        ];
+      reference.lines.map(([start, end], row) => {
+        const words = cueWords(reference, row);
+        const first = words[0]?.timing[1] ?? start;
+        const last = words.reduce(
+          (latest, { timing }) => Math.max(latest, timing[2]),
+          first,
+        );
+        return { words, start: first, end, last };
       }),
     [reference],
   );
@@ -41,22 +84,34 @@ export function SyncedLyrics({
     let id = 0;
     const tick = () => {
       const time = player.currentTime - offset;
-      let next = bounds.findIndex(([start]) => start > time);
-      if (next < 0) next = bounds.length;
-      const active = next > 0 && time < bounds[next - 1][1];
-      const index = active ? next - 1 : next < bounds.length ? next : -1;
-      const timings = active ? reference.words?.[index] : undefined;
+      const active: number[] = [];
+      let next = -1;
+      let latest = -1;
+      rows.forEach((row, index) => {
+        if (row.start > time) {
+          if (next < 0 || row.start < rows[next].start) next = index;
+        } else {
+          if (latest < 0 || row.start >= rows[latest].start) latest = index;
+          if (time < row.last) active.push(index);
+        }
+      });
+      // The legacy line end is a display hold, not a reason to cover the next cue.
+      if (latest >= 0 && time < rows[latest].end && !active.includes(latest))
+        active.push(latest);
       if (
-        index !== current.current.index ||
-        active !== current.current.active
+        next !== current.current.next ||
+        active.length !== current.current.active.length ||
+        active.some((row, index) => row !== current.current.active[index])
       ) {
-        current.current = { index, active };
-        setCue(current.current);
+        current.current = { active, next };
+        setVisible(current.current);
       }
-      for (const timing of timings ?? []) {
-        const node = nodes.current.get(timing[0]);
-        if (node?.dataset.cue === String(index))
-          node.style.setProperty("--sung", progress(timing, time) + "%");
+      for (const row of active) {
+        for (const { timing } of rows[row].words) {
+          nodes.current
+            .get(row + ":" + timing[0])
+            ?.style.setProperty("--sung", progress(timing, time) + "%");
+        }
       }
     };
     const loop = () => {
@@ -81,30 +136,31 @@ export function SyncedLyrics({
       cancelAnimationFrame(id);
       for (const event of events) player.removeEventListener(event, sync);
     };
-  }, [reference, bounds, offset]);
+  }, [rows, offset]);
 
-  const text = reference.lines[cue.index]?.[2];
-  const timings = reference.words?.[cue.index];
-  const next = reference.lines[cue.index + Number(cue.active)]?.[2];
-  let word = 0;
   return (
     <div className="lyrics">
-      <h2 dir="auto">
-        {cue.active && text
-          ? text.split(/(\s+)/u).map((part, i) => {
+      {visible.active.length === 0 && <h2>{upcoming ? "♫" : ""}</h2>}
+      {visible.active.map((row) => {
+        if (!rows[row]) return null;
+        const text = reference.lines[row][2];
+        let index = 0;
+        return (
+          <h2 dir="auto" key={row}>
+            {text.split(/(\s+)/u).map((part, i) => {
               if (!part || /^\s+$/u.test(part)) return part;
-              const k = word++;
-              const timing = timings?.find((t) => t[0] === k);
-              if (!timing) return part;
+              const { timing, estimated } = rows[row].words[index++];
+              const key = row + ":" + timing[0];
               return (
                 <bdi
                   className="lyric-word"
                   dir="auto"
-                  data-cue={cue.index}
-                  key={cue.index + ":" + i}
+                  data-timing={estimated ? "estimated" : "aligned"}
+                  title={estimated ? estimatedLabel : undefined}
+                  key={i}
                   ref={(node) => {
                     if (node) {
-                      nodes.current.set(k, node);
+                      nodes.current.set(key, node);
                       node.style.setProperty(
                         "--sung",
                         progress(
@@ -112,18 +168,22 @@ export function SyncedLyrics({
                           (getter.current()?.currentTime ?? 0) - offset,
                         ) + "%",
                       );
-                    } else nodes.current.delete(k);
+                    } else nodes.current.delete(key);
                   }}
                 >
                   {part}
                 </bdi>
               );
-            })
-          : upcoming
-            ? "♫"
-            : ""}
-      </h2>
-      {upcoming && cue.index >= 0 && <p dir="auto">{next}</p>}
+            })}
+          </h2>
+        );
+      })}
+      {visible.active.some((row) =>
+        rows[row]?.words.some(({ estimated }) => estimated),
+      ) && <small className="lyric-estimate-key">{estimatedLabel}</small>}
+      {upcoming && visible.next >= 0 && (
+        <p dir="auto">{reference.lines[visible.next]?.[2]}</p>
+      )}
     </div>
   );
 }
@@ -153,23 +213,23 @@ function progress(timing: WordTiming, time: number) {
   );
 }
 
-/** Preserve published timings on untouched cues in a player's local lyric edit. */
+/** Preserve anchors and estimates on untouched cues in a player's local edit. */
 export function withLyricEdits(
   reference: Reference,
   lines: Reference["lines"],
 ): Reference {
-  if (lines === reference.lines || !reference.words)
-    return { ...reference, lines };
+  if (lines === reference.lines) return reference;
   const original = new Map(
-    reference.lines.map((cue, index) => [
-      JSON.stringify(cue),
-      reference.words?.[index],
-    ]),
+    reference.lines.map((cue, index) => [JSON.stringify(cue), index]),
   );
   const words: NonNullable<Reference["words"]> = {};
+  const estimatedWords: NonNullable<Reference["estimatedWords"]> = {};
   lines.forEach((cue, index) => {
-    const timing = original.get(JSON.stringify(cue));
-    if (timing) words[index] = timing;
+    const source = original.get(JSON.stringify(cue));
+    if (source === undefined) return;
+    if (reference.words?.[source]) words[index] = reference.words[source];
+    if (reference.estimatedWords?.[source])
+      estimatedWords[index] = reference.estimatedWords[source];
   });
-  return { ...reference, lines, words };
+  return { ...reference, lines, words, estimatedWords };
 }

@@ -12,7 +12,7 @@ import shutil
 import subprocess
 from uuid import uuid4
 
-from .import_album import cached_reference, duration, verified
+from .import_album import add_word_estimates, cached_reference, duration, verified
 
 
 def load_json(path):
@@ -243,6 +243,15 @@ class CatalogDraft:
         else:
             song.pop(role, None)
 
+    def complete_words(self, song, reference):
+        """Attach fresh display estimates wherever edited or newly imported cues have gaps."""
+        if song.get("ref"):
+            add_word_estimates(
+                reference, self.path(song["original"]["url"]), self.path(song["back"]["url"]),
+                song["back"]["duration"],
+            )
+        return reference
+
     def generate(self, song):
         """Reuse cached pairing, pitch extraction and pitch review. Keep hand-timed lyrics."""
         if not song.get("original") or not song.get("back"):
@@ -260,7 +269,7 @@ class CatalogDraft:
         reference["lines"] = self.cues[song["id"]]
         if words:
             reference["words"] = words
-        write_json(self.path(song["ref"], staged=True), reference)
+        write_json(self.path(song["ref"], staged=True), self.complete_words(song, reference))
         self.persist()
 
     def validate(self):
@@ -310,8 +319,11 @@ class CatalogDraft:
                 url = self.path(track["url"]).resolve().as_uri()
                 players.append(f'<p>{label} <audio id="{role}" controls preload="none" src="{url}"></audio></p>')
         cue_data = json.dumps(cues, ensure_ascii=False).replace("<", "\\u003c")
-        words_data = json.dumps(self.word_timings(song))
         offset = float(song.get("offset", 0))
+        words = self.word_timings(song)
+        preview_ref = self.complete_words(song, {"offset": offset, "lines": cues, "words": words})
+        words_data = json.dumps(words)
+        estimates_data = json.dumps(preview_ref.get("estimatedWords", {}))
         preview = self.folder / "preview.html"
         preview.parent.mkdir(parents=True, exist_ok=True)
         preview.write_text(f'''<!doctype html><html lang="en"><meta charset="utf-8">
@@ -320,6 +332,7 @@ class CatalogDraft:
 <script>
 const cues = {cue_data};
 const words = {words_data};
+const estimates = {estimates_data};
 const line = document.getElementById("lyric");
 let activeCue = -1;
 const players = [...document.querySelectorAll("audio")];
@@ -336,7 +349,7 @@ function display() {{
   const time = audio.currentTime-shift(audio);
   const next = cues.findIndex(([a,b], index) => {{
     if (a === null || b === null) return false;
-    const spans = words[index] || [];
+    const spans = [...(words[index] || []), ...(estimates[index] || [])].sort((a,b) => a[0]-b[0]);
     return (spans[0]?.[0] === 0 ? spans[0][1] : a) <= time && time < Math.max(b, spans.at(-1)?.[2] || b);
   }});
   if (next !== activeCue) {{
@@ -354,6 +367,14 @@ function display() {{
   for (const [index,a,b] of words[activeCue] || []) {{
     const node = line.querySelector('[data-word="' + index + '"]');
     if (node) node.style.color = time < a ? "" : "#7e22ce";
+  }}
+  for (const [index,a] of estimates[activeCue] || []) {{
+    const node = line.querySelector('[data-word="' + index + '"]');
+    if (node) {{
+      node.title = "Estimated timing";
+      node.style.textDecoration = "underline dashed";
+      node.style.color = time < a ? "" : "#7e22ce";
+    }}
   }}
   requestAnimationFrame(display);
 }}
@@ -428,7 +449,7 @@ for (const [start, end, text] of cues) {{
                 reference.pop("words", None)
                 if words:
                     reference["words"] = words
-                put[ref_file] = reference
+                put[ref_file] = self.complete_words(song, reference)
                 correction = Path("corrections") / (song["id"] + ".json")
                 data = load_json(correction) if correction.exists() else {}
                 data.pop("words", None)
