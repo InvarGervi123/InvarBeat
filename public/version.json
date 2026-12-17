@@ -1,1 +1,1 @@
-{"version":"1.4.2","releaseDate":"2026-12-17","changelog":["Completed visual lyric highlighting coverage with clearly marked timing estimates.","Kept existing word anchors and improved overlapping cue transitions.","Applied automatic estimates to newly imported songs and Album Manager edits."]}
+{"version":"1.5.0","releaseDate":"2026-12-17","changelog":["Added karaoke seeking, Skip Intro and A/B practice loops.","Refined spacing, typography and touch controls in both themes."]}

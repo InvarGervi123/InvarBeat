@@ -34,6 +34,8 @@ To estimate vocals from a full mix, the importer measures relative gain in energ
 
 ## Playback and scoring
 
+Seeking splits the recording interval and starts a new scoring pass at the destination on the backing clock. The microphone analyser settles before observations enter the fresh pass. The pitch display and lyrics read the destination immediately. Export keeps the original song clock, leaves uncaptured regions quiet and uses the latest available voice samples on repeated passages. Any seek or enabled loop marks the take incomplete, including when it reaches the natural end.
+
 The detail dialog keeps two media elements. Both start with preload disabled. Playing one prepares the other. The outgoing mix stays audible while the target loads and seeks. At handover read the outgoing position again, convert it using the song offset, clamp to the destination duration and carry volume, mute and playing state. Media seeking, buffering and browser autoplay policy still affect the handover. Parts of an extended intro have no equivalent in the backing, so those positions map to its beginning.
 
 Praat proposes melody on the instrumental timeline. The preprocessing filter uses Pitchy to check that the pitch class agrees within 75 cents at the frame center and on nearby windows. Disputed frames become unscored. This trades some coverage for confidence and does not remove all contamination from the original mix.

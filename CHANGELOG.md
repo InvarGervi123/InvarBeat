@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 — 2026-12-17
+
+- Added keyboard, touch and pointer seeking, Skip Intro and A/B practice loops to karaoke.
+- Resynchronized lyrics, pitch feedback and local recording across jumps. Practice takes remain downloadable and are saved as incomplete.
+- Unified spacing, headings and touch target sizing while retaining both themes and RTL layouts.
+
 ## 1.4.2 — 2026-12-17
 
 - Added clearly marked lyric timing estimates for all 669 words without published spans, reaching visual coverage for all 2,038 catalog words.

@@ -86,6 +86,10 @@ export function Game({
     score = useRef<PerformanceScore | null>(null);
   const recording = useRef<TakeRecorder | null>(null);
   const finishing = useRef(false);
+  const pass = useRef({ origin: 0, position: 0, end: 0, revision: 0 });
+  const [practice, setPractice] = useState(false);
+  const [section, setSection] = useState<{ a: number; b?: number }>();
+  const length = song.back!.duration;
   const diagnosticPanel = useRef<HTMLDetailsElement>(null);
   const lastObservation = useRef<DiagnosticFrame | null>(null);
   const [diagnostic, setDiagnostic] = useState<DiagnosticFrame | null>(null);
@@ -181,22 +185,81 @@ export function Game({
     audio.current!.pause();
     set("paused");
   }
+  /** Close the old capture before moving the backing clock. Each jump begins
+   * a fresh scoring pass so skipped frames and previous loops earn no credit. */
+  function seek(target: number) {
+    const player = audio.current;
+    if (!player || !ref || finishing.current) return;
+    const position = Math.min(length, Math.max(0, target));
+    const origin = Math.max(0, Math.ceil(position / 0.04));
+    const before =
+      player.ended || !player.seeking
+        ? player.currentTime
+        : pass.current.position;
+    recording.current?.end(before);
+    pass.current = {
+      origin,
+      position,
+      end: Math.max(before, pass.current.end),
+      revision: pass.current.revision + 1,
+    };
+    score.current = new PerformanceScore(ref.pitch.slice(origin));
+    pitchTrace.current.fill(0);
+    lastObservation.current = null;
+    setDiagnostic(null);
+    rate(null);
+    setCumulative(null);
+    setPractice(true);
+    tick(position);
+    player.currentTime = position;
+    if (canvas.current)
+      chart(canvas.current, ref.pitch, frame(position, 0), pitchTrace.current);
+  }
   useEffect(() => {
     if (mode !== "playing" || !ref) return;
     let id = 0,
       last = -Infinity,
       nextScoreUpdate = 0;
-    const firstNote = ref.pitch.findIndex(Boolean);
+    let revision = -1;
+    let firstNote = -1;
     // Background tabs can throttle animation frames. Pause on hide and use
     // media time after resume so stalls never manufacture extra samples.
     const loop = () => {
       const a = audio.current!;
-      if (!a.paused && a.readyState >= 3) {
+      if (!a.paused && !a.seeking && a.readyState >= 3) {
+        const state = pass.current;
+        state.position = a.currentTime;
+        state.end = Math.max(state.end, a.currentTime);
+        if (section?.b !== undefined && a.currentTime >= section.b) {
+          seek(section.a);
+          id = requestAnimationFrame(loop);
+          return;
+        }
+        if (revision !== state.revision) {
+          revision = state.revision;
+          firstNote = ref.pitch.findIndex(
+            (pitch, index) => index >= state.origin && Boolean(pitch),
+          );
+          last = -Infinity;
+          nextScoreUpdate = 0;
+        }
+        const displayFrame = frame(a.currentTime, 0);
+        chart(canvas.current!, ref.pitch, displayFrame, pitchTrace.current);
+        tick(a.currentTime);
         const i = frame(
           a.currentTime,
           latency + input.current!.windowCenterDelay,
         );
-        if (i !== last) {
+        // Ignore analyser samples that still straddle a seek discontinuity.
+        if (
+          i !== last &&
+          i >= state.origin &&
+          (state.revision === 0 ||
+            a.currentTime >=
+              state.origin * 0.04 +
+                latency +
+                input.current!.windowCenterDelay * 2)
+        ) {
           if (i < last) {
             nextScoreUpdate = 0;
             pitchTrace.current.fill(0);
@@ -206,21 +269,22 @@ export function Game({
           const expected = ref.pitch[i] ?? 0;
           const n = observation.midi;
           lastObservation.current = { observation, expected };
-          score.current!.add(i, n);
+          score.current!.add(i - state.origin, n);
           if (i >= 0 && i < pitchTrace.current.length) {
             pitchTrace.current[i] =
               n && expected ? n + 12 * Math.round((expected - n) / 12) : n;
           }
-          chart(canvas.current!, ref.pitch, i, pitchTrace.current);
-          tick(a.currentTime);
           if (a.currentTime >= nextScoreUpdate) {
             nextScoreUpdate = a.currentTime + 0.16;
-            rate(score.current!.recent(i + 1));
+            rate(score.current!.recent(i + 1 - state.origin));
             if (diagnosticPanel.current?.open)
               setDiagnostic(lastObservation.current);
-            const graded =
-              i >= firstNote ? score.current!.grade(i + 1).score : null;
-            setCumulative(graded);
+            const elapsed = i + 1 - state.origin;
+            setCumulative(
+              firstNote >= 0 && i >= firstNote
+                ? score.current!.grade(elapsed).score
+                : null,
+            );
           }
         }
       }
@@ -235,26 +299,29 @@ export function Game({
       cancelAnimationFrame(id);
       document.removeEventListener("visibilitychange", hide);
     };
-  }, [mode, ref, latency]);
+  }, [mode, ref, latency, section]);
   async function complete(early: boolean) {
     const media = audio.current;
     if (!media || finishing.current || !score.current) return;
     const duration = media.currentTime;
     if (early && duration <= 0) return;
-    const partial = early && !media.ended;
+    const partial = practice || (early && !media.ended);
     finishing.current = true;
     setSaving(true);
     const recorder = recording.current;
     const mic = input.current;
-    if (partial) pause();
+    if (!media.ended) pause();
     // Use the same compensated boundary as live scoring. Reference notes
     // beyond this prefix never enter the denominator for an early save.
     const stopFrame =
       frame(duration, latency + (mic?.windowCenterDelay ?? 0)) + 1;
     const grade = score.current.grade(
-      partial ? Math.max(0, stopFrame) : undefined,
+      partial ? Math.max(0, stopFrame - pass.current.origin) : undefined,
     );
-    const capture = await recorder?.complete(duration);
+    const capture = await recorder?.complete(
+      duration,
+      Math.max(duration, pass.current.end),
+    );
     if (
       audio.current === media &&
       input.current === mic &&
@@ -262,19 +329,40 @@ export function Game({
     )
       finish(grade, capture ?? null, partial ? duration : undefined);
   }
+  const vocalStart = ref?.pitch.findIndex(Boolean) ?? -1;
+  const intro = Math.max(
+    0,
+    Math.min(
+      vocalStart >= 0 ? vocalStart * 0.04 : Infinity,
+      ref?.lines[0]?.[0] ?? Infinity,
+    ) - 0.35,
+  );
   const active = mode === "playing" || mode === "paused";
   return (
     <section className="game panel">
       <audio
         ref={audio}
-        onPlaying={(e) => recording.current?.start(e.currentTarget.currentTime)}
+        onPlaying={(e) => {
+          if (!e.currentTarget.seeking && !finishing.current)
+            recording.current?.start(e.currentTarget.currentTime);
+        }}
+        onSeeked={(e) => {
+          const player = e.currentTarget;
+          if (!player.paused && player.readyState >= 3 && !finishing.current)
+            recording.current?.start(player.currentTime);
+        }}
         onWaiting={(e) => recording.current?.end(e.currentTarget.currentTime)}
         onPause={(e) => {
           if (!e.currentTarget.ended && e.currentTarget.paused)
             recording.current?.end(e.currentTarget.currentTime);
           if (mode === "playing" && !e.currentTarget.ended) set("paused");
         }}
-        onEnded={() => void complete(false)}
+        onEnded={() => {
+          if (section?.b !== undefined && !finishing.current) {
+            seek(section.a);
+            void resume();
+          } else void complete(false);
+        }}
         onError={() =>
           fail(t("Playback failed. Retry.", "ההשמעה נכשלה. נסו שוב."))
         }
@@ -328,7 +416,11 @@ export function Game({
               <dd>{accuracy === null ? "—" : accuracy + "%"}</dd>
             </div>
             <div>
-              <dt>{t("Score so far", "ציון מצטבר")}</dt>
+              <dt>
+                {practice
+                  ? t("Current pass", "ציון למקטע הנוכחי")
+                  : t("Score so far", "ציון מצטבר")}
+              </dt>
               <dd>{cumulative === null ? "—" : cumulative + "%"}</dd>
             </div>
           </dl>
@@ -363,10 +455,76 @@ export function Game({
             centerDelay={input.current?.windowCenterDelay ?? 0}
             t={t}
           />
-          <progress dir="ltr" value={time} max={song.back!.duration} />
-          <p dir="ltr">
-            {clock(time)} / {clock(song.back!.duration)}
-          </p>
+          <div className="karaoke-timeline" dir="ltr">
+            <input
+              type="range"
+              min={0}
+              max={length}
+              step="any"
+              value={time}
+              disabled={saving}
+              aria-label={t("Seek karaoke", "דילוג בזמן הקריוקי")}
+              aria-valuetext={clock(time) + " / " + clock(length)}
+              onChange={(event) => seek(event.currentTarget.valueAsNumber)}
+              onKeyDown={(event) => {
+                const steps: Record<string, number> = {
+                  ArrowLeft: -5,
+                  ArrowDown: -5,
+                  ArrowRight: 5,
+                  ArrowUp: 5,
+                };
+                const seconds = steps[event.key];
+                if (seconds === undefined) return;
+                event.preventDefault();
+                seek(audio.current!.currentTime + seconds);
+              }}
+            />
+            <span>
+              {clock(time)} / {clock(length)}
+            </span>
+          </div>
+          <div className="actions practice-controls">
+            {Number.isFinite(intro) && intro > 2 && time < intro && (
+              <button disabled={saving} onClick={() => seek(intro)}>
+                {t("Skip intro", "דילוג על הפתיחה")}
+              </button>
+            )}
+            <button
+              disabled={saving}
+              onClick={() => setSection({ a: audio.current!.currentTime })}
+            >
+              {t("Set A", "קביעת A")}
+            </button>
+            <button
+              disabled={saving || !section || time < section.a + 1}
+              onClick={() => {
+                if (!section) return;
+                setSection({ a: section.a, b: audio.current!.currentTime });
+                setPractice(true);
+              }}
+            >
+              {t("Set B", "קביעת B")}
+            </button>
+            {section && (
+              <button disabled={saving} onClick={() => setSection(undefined)}>
+                {t("Clear loop", "ביטול לולאה")}
+              </button>
+            )}
+            {section && (
+              <span dir="ltr">
+                A {clock(section.a)}
+                {section.b !== undefined && " · B " + clock(section.b)}
+              </span>
+            )}
+          </div>
+          {practice && (
+            <p className="practice-status">
+              {t(
+                "Practice · saved as incomplete",
+                "אימון · יישמר כביצוע שלא הושלם",
+              )}
+            </p>
+          )}
           <div className="actions">
             <button
               className="primary"
@@ -391,6 +549,9 @@ export function Game({
                 audio.current!.pause();
                 recording.current?.discard();
                 recording.current = input.current!.record(latency);
+                pass.current = { origin: 0, position: 0, end: 0, revision: 0 };
+                setPractice(false);
+                setSection(undefined);
                 audio.current!.currentTime = 0;
                 score.current = new PerformanceScore(ref!.pitch);
                 pitchTrace.current.fill(0);

@@ -83,8 +83,11 @@ export class TakeRecorder {
   }
 
   /** Wait for the final encoded chunk before the caller releases the mic. */
-  async complete(duration: number): Promise<CapturedTake | undefined> {
-    this.end(duration);
+  async complete(
+    position: number,
+    duration = position,
+  ): Promise<CapturedTake | undefined> {
+    this.end(position);
     const segments = (await Promise.all(this.pending)).filter(
       (segment) => segment.end > segment.start && segment.audio.size > 0,
     );
@@ -190,6 +193,10 @@ export async function decodeVocals(take: CapturedTake, signal: AbortSignal) {
       voice.length - first,
       audio.length - source,
     );
+    // On a repeated passage the latest captured samples replace older ones.
+    // Gaps remain silent and sample positions still match the backing track.
+    if (count <= 0) continue;
+    voice.fill(0, first, first + count);
     for (let channel = 0; channel < audio.numberOfChannels; channel++) {
       const samples = audio.getChannelData(channel);
       for (let i = 0; i < count; i++)

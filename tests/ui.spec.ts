@@ -101,7 +101,7 @@ test("update waits for play to end and only notifies once", async ({
   page,
 }) => {
   await page.route("**/version.json?*", (r) =>
-    r.fulfill({ json: { version: "1.5.0" } }),
+    r.fulfill({ json: { version: "1.5.1" } }),
   );
   await page.goto("/?song=" + songs[1].id);
   await page.getByText("Start karaoke").click();
@@ -109,12 +109,12 @@ test("update waits for play to end and only notifies once", async ({
   await expect(page.locator(".game")).toBeVisible();
   await expect(page.locator("aside")).toHaveCount(0);
   await page.getByText("Exit").click();
-  await expect(page.locator("aside")).toContainText("1.5.0");
+  await expect(page.locator("aside")).toContainText("1.5.1");
   await page.waitForEvent("load", { timeout: 9000 });
   await expect(page.locator("aside")).toHaveCount(0);
   expect(
     await page.evaluate(() => localStorage.getItem("ib.reloaded")),
-  ).toContain("1.5.0");
+  ).toContain("1.5.1");
 });
 
 test("switch mixes on the aligned clock while playing and paused", async ({
