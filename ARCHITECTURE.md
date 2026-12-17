@@ -66,5 +66,5 @@ Keys prefixed by ib. in localStorage hold history, language, dark mode, delay an
 
 The result canvas renders a 1080 × 750 graphic with bundled fonts. A temporary blob URL enables download. Web Share uses a file where supported and text otherwise. Clipboard failure falls back to manual copy. A link identifies the song, never a private history entry.
 
-The bundle embeds the release version. The app requests the deployed manifest on startup, focus and every two minutes with a unique query and no-store. Only higher numeric triples qualify. Detail, gameplay and results defer the five-second notification and reload. A stored guard prevents repeated reload loops. If storage is blocked a manual refresh can be necessary.
+The bundle embeds the release version and checks network-only metadata on startup, focus, return to the app and every two minutes. The updater confirms the version marker on a distinct release HTML path before showing a five-second announcement. Detail, gameplay, settings and results defer navigation, preserving in-memory recordings until the player leaves results. The worker activates independently of page navigation and removes only obsolete InvarBeat bundle caches. It caches content-hashed bundles on demand. HTML, metadata, music and local storage stay outside those caches.
 

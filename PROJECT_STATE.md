@@ -33,3 +33,8 @@ Historical takes remain visible and labeled. New bests and summary statistics us
 Early saves retain a score for the elapsed backing timeline and stay out of full-song personal bests. Both result downloads are trimmed to the saved duration. Recordings remain in browser memory on the immediate results screen.
 
 Album metadata is separate from track attribution. The Local Album Manager stages edits and media in .cache/album-manager. The confirmed publish path validates, builds, commits and pushes to origin/main. Render is configured for On Commit for the linked main branch. The manager and its previews are excluded from the static build.
+
+
+## 1.5.2 PWA update
+
+Render served 1.5.1 at investigation time. Its live HTML and version responses had an edge TTL of 300 seconds despite the repository's stricter header rules. The new updater checks a release-specific HTML path before navigation. A same-origin test with historical 1.5.0 and 1.5.1 builds and an active worker confirmed that settings and history survive, and that both recordings remain available on the results screen before the update. The next transition to 1.5.2 also passed.

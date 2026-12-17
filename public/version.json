@@ -1,1 +1,1 @@
-{"version":"1.5.1","releaseDate":"2026-12-17","changelog":["Refined mobile karaoke layout and PWA theme colors.","Grouped mobile A/B controls under Practice."]}
+{"version":"1.5.2","releaseDate":"2026-12-17","changelog":["Fixed stale installed-app updates and versioned static bundle caches."]}

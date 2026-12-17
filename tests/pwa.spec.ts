@@ -5,11 +5,19 @@ test("Chrome can install the standalone app and the worker never caches music or
   page,
   context,
 }) => {
+  const release = JSON.parse(
+    readFileSync("public/version.json", "utf8"),
+  ).version;
   const media = JSON.parse(readFileSync("public/catalog.json", "utf8"))[0].back
     .url;
   const musicRequests: string[] = [];
   page.on("request", (request) => {
     if (request.url().includes("/songs/")) musicRequests.push(request.url());
+  });
+  await page.goto("/version.json");
+  await page.evaluate(async () => {
+    await caches.open("invarbeat-assets-0.0.0");
+    await caches.open("unrelated");
   });
   await page.goto("/");
   await expect(page.locator(".song-row").first()).toBeVisible();
@@ -57,8 +65,27 @@ test("Chrome can install the standalone app and the worker never caches music or
   await page.evaluate(() =>
     fetch("/version.json?pwa-test", { cache: "no-store" }),
   );
-  expect((await checked).fromServiceWorker()).toBe(false);
-  expect(await page.evaluate(() => caches.keys())).toEqual([]);
+  expect((await checked).fromServiceWorker()).toBe(true);
+  const bundles = await page.evaluate(async () => {
+    await fetch(
+      document.querySelector<HTMLScriptElement>('script[type="module"]')!.src,
+    );
+    const names = await caches.keys();
+    const app = names.filter((name) => name.startsWith("invarbeat-assets-"));
+    return {
+      names,
+      app,
+      entries: (await (await caches.open(app[0])).keys()).map(
+        (request) => new URL(request.url).pathname,
+      ),
+    };
+  });
+  expect(bundles.names).toContain("unrelated");
+  expect(bundles.app).toEqual(["invarbeat-assets-" + release]);
+  expect(bundles.entries.length).toBeGreaterThan(0);
+  expect(bundles.entries.every((path) => path.startsWith("/assets/"))).toBe(
+    true,
+  );
 
   await context.setOffline(true);
   expect((await page.reload())?.status()).toBe(503);

@@ -29,7 +29,7 @@ import { Library, Detail } from "./Library";
 import { Settings } from "./Settings";
 import { Records } from "./Records";
 import { Results, type Translate } from "./Results";
-import { Updates } from "./Updates";
+import { Updates, restoreReleaseRoute } from "./Updates";
 import type { CapturedTake } from "./recording";
 import release from "../public/version.json";
 
@@ -352,4 +352,5 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
       /* The web app also runs without service worker support. */
     });
 }
+restoreReleaseRoute();
 createRoot(document.getElementById("root")!).render(<App />);

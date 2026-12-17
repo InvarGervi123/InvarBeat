@@ -97,24 +97,61 @@ test("denied microphone is recoverable", async ({ page }) => {
   await expect(page.locator(".card")).toHaveCount(11);
 });
 
-test("update waits for play to end and only notifies once", async ({
+test("update waits for play to end and uses the verified release HTML", async ({
   page,
+  context,
 }) => {
-  await page.route("**/version.json?*", (r) =>
-    r.fulfill({ json: { version: "1.5.2" } }),
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "serviceWorker", {
+      value: {
+        register: async () => {},
+        getRegistration: async () => undefined,
+      },
+    }),
+  );
+  await context.grantPermissions(["microphone"]);
+  const { version: current } = JSON.parse(
+    readFileSync("public/version.json", "utf8"),
+  );
+  const parts = current.split(".");
+  const next = [parts[0], parts[1], Number(parts[2]) + 1].join(".");
+  let available = false;
+  await page.route("**/version.json?*", (route) =>
+    route.fulfill({
+      json: { version: available ? next : current },
+    }),
+  );
+  await page.route("**/releases/" + next + "/index.html", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body:
+        '<meta name="invarbeat-release" content="' +
+        next +
+        '"><p>New bundle</p>',
+    }),
   );
   await page.goto("/?song=" + songs[1].id);
+  await page.evaluate(() => localStorage.setItem("ib.delay", "95"));
   await page.getByText("Start karaoke").click();
+  await page.getByText("Enable mic & sing").click();
+  await expect(
+    page.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible();
+  available = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await page.waitForTimeout(5200);
-  await expect(page.locator(".game")).toBeVisible();
   await expect(page.locator("aside")).toHaveCount(0);
-  await page.getByText("Exit").click();
-  await expect(page.locator("aside")).toContainText("1.5.2");
-  await page.waitForEvent("load", { timeout: 9000 });
+  await page.getByRole("button", { name: "Finish and save" }).click();
+  await expect(
+    page.getByText("Incomplete performance", { exact: true }),
+  ).toBeVisible();
   await expect(page.locator("aside")).toHaveCount(0);
-  expect(
-    await page.evaluate(() => localStorage.getItem("ib.reloaded")),
-  ).toContain("1.5.2");
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await expect(page.locator("aside")).toContainText(next);
+  await expect(page.getByText("New bundle")).toBeVisible({ timeout: 9000 });
+  expect(await page.evaluate(() => localStorage.getItem("ib.delay"))).toBe(
+    "95",
+  );
 });
 
 test("switch mixes on the aligned clock while playing and paused", async ({

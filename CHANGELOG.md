@@ -1,3 +1,9 @@
+# Changelog
+
+## 1.5.2 — 2026-12-17
+
+- Verify each new release entry page before reloading and defer updates until gameplay and results are closed.
+- Keep HTML and version checks network-only. Version the worker's bundle cache and remove obsolete bundle caches without clearing app data.
 
 ## 1.5.1 — 2026-12-17
 

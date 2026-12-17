@@ -1,42 +1,94 @@
-/** Compare the compiled release with the separately deployed no-store manifest. */
+/** Detect newer deployments without reloading live karaoke or result exports. */
 import { useEffect, useState } from "react";
-import { newer, read, save } from "./core";
+import { newer } from "./core";
 import release from "../public/version.json";
 import type { Translate } from "./Results";
-/** Wait out active gameplay before offering a five-second notification and reload.
- * A persistent guard prevents reload loops when the CDN still serves an old HTML file. */
+
+/** Restore the normal route after loading the confirmed, versioned entry page. */
+export function restoreReleaseRoute() {
+  if (location.pathname === "/releases/" + release.version + "/index.html")
+    history.replaceState(
+      history.state,
+      "",
+      "/" + location.search + location.hash,
+    );
+}
+
+/** Poll fresh metadata, then verify the versioned HTML before announcing a reload. */
 export function Updates({ busy, t }: { busy: boolean; t: Translate }) {
   const [pending, set] = useState("");
   const [visible, show] = useState(false);
   useEffect(() => {
+    const controller = new AbortController();
     async function check() {
+      if (document.hidden) return;
       try {
-        const { version } = await fetch("/version.json?ts=" + Date.now(), {
+        const response = await fetch("/version.json?ts=" + Date.now(), {
           cache: "no-store",
-        }).then((r) => r.json());
-        if (newer(version, release.version) && read("reloaded", "") !== version)
-          set(version);
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const { version } = await response.json();
+        if (typeof version === "string" && newer(version, release.version))
+          set((previous) =>
+            newer(version, previous || release.version) ? version : previous,
+          );
+        if ("serviceWorker" in navigator)
+          void navigator.serviceWorker
+            .getRegistration()
+            .then((registration) => registration?.update())
+            .catch(() => {});
       } catch {
-        /* An offline player can continue the installed release. */
+        /* Offline players continue on their current release. */
       }
     }
     void check();
-    const timer = setInterval(check, 120000);
+    const interval = setInterval(check, 120000);
     window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
     return () => {
-      clearInterval(timer);
+      controller.abort();
+      clearInterval(interval);
       window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
     };
   }, []);
   useEffect(() => {
+    show(false);
     if (!pending || busy) return;
-    show(read("notice", "") !== pending);
-    save("notice", pending);
-    const timer = setTimeout(() => {
-      show(false);
-      if (save("reloaded", pending)) location.reload();
-    }, 5000);
-    return () => clearTimeout(timer);
+    const path = "/releases/" + pending + "/index.html";
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function verify() {
+      try {
+        const response = await fetch(path, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const markup = response.ok ? await response.text() : "";
+        const doc = new DOMParser().parseFromString(markup, "text/html");
+        const version = doc
+          .querySelector('meta[name="invarbeat-release"]')
+          ?.getAttribute("content");
+        if (controller.signal.aborted) return;
+        if (version === pending) {
+          show(true);
+          timer = setTimeout(() => {
+            location.replace(path + location.search + location.hash);
+          }, 5000);
+          return;
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      // A stale edge response may have metadata and HTML from different deploys.
+      timer = setTimeout(verify, 30000);
+    }
+    void verify();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, [pending, busy]);
   return visible && !busy ? (
     <aside role="status">
