@@ -78,8 +78,8 @@ export function AudioDiagnostics({
       {status && <p>{status}</p>}
       <p>
         {t(
-          "Purple is the guide. White is your accepted pitch, shown in the nearest guide octave.",
-          "סגול הוא הייחוס. לבן הוא גובה הצליל שנקלט, מוצג באוקטבה הקרובה לייחוס.",
+          "Purple is the guide. White is your accepted microphone pitch. Scoring treats octaves as equivalent.",
+          "סגול הוא הייחוס. לבן הוא גובה הצליל שנקלט במיקרופון. הניקוד מתייחס לאוקטבות כשקולות.",
         )}
       </p>
     </details>

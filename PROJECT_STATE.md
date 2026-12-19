@@ -46,3 +46,7 @@ Lyric lines resolve their direction from the original text while each word remai
 ## 1.5.5 seek sampling update
 
 The post-seek analyser settling gate converts latency and window delay from milliseconds to seconds. Browser tests cover both latency settings, forward and backward seeks, loops, and skipped and repeated recording exports.
+
+## 1.5.6 pitch display update
+
+The live trace shows accepted microphone pitch without reference-dependent octave folding. A fixed padded scale covers the accepted 70–1100 Hz range; scoring remains octave-tolerant. Browser checks cover a constant tone across guide changes and low and high vocal pitches.

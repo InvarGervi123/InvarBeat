@@ -175,7 +175,7 @@ test("exports skipped silence and the latest repeated voice on the backing timel
   const seek = page.getByRole("slider", { name: "Seek karaoke" });
   await seek.focus();
   await seek.press("ArrowRight");
-  await expect.poll(clock).toBeGreaterThan(6.8);
+  await expect.poll(clock).toBeGreaterThan(7.8);
   await seek.press("Home");
   await page.evaluate(() => {
     (window as any).testGain.gain.value = 0.4;

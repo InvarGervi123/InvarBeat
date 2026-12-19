@@ -1,1 +1,1 @@
-{"version":"1.5.5","releaseDate":"2026-12-19","changelog":["Fixed live pitch and scoring after seeking and practice loops."]}
+{"version":"1.5.6","releaseDate":"2026-12-19","changelog":["Show actual microphone pitch without reference-dependent octave jumps."]}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.6 — 2026-12-19
+
+- Show actual live microphone pitch on a fixed vocal-range scale; scoring remains octave-tolerant.
+
 ## 1.5.5 — 2026-12-19
 
 - Fixed live pitch feedback and scoring after seeks and practice loops.

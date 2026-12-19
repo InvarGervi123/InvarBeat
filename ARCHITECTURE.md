@@ -34,7 +34,7 @@ To estimate vocals from a full mix, the importer measures relative gain in energ
 
 ## Playback and scoring
 
-Seeking splits the recording interval and starts a new scoring pass at the destination on the backing clock. The microphone analyser settles before observations enter the fresh pass. The pitch display and lyrics read the destination immediately. Export keeps the original song clock, leaves uncaptured regions quiet and uses the latest available voice samples on repeated passages. Any seek or enabled loop marks the take incomplete, including when it reaches the natural end.
+Seeking splits the recording interval and starts a new scoring pass at the destination on the backing clock. The microphone analyser settles before observations enter the fresh pass. The pitch display and lyrics read the destination immediately. The white trace shows actual accepted pitch on a fixed scale covering the microphone detector range; scoring remains octave-tolerant. Export keeps the original song clock, leaves uncaptured regions quiet and uses the latest available voice samples on repeated passages. Any seek or enabled loop marks the take incomplete, including when it reaches the natural end.
 
 The detail dialog keeps two media elements. Both start with preload disabled. Playing one prepares the other. The outgoing mix stays audible while the target loads and seeks. At handover read the outgoing position again, convert it using the song offset, clamp to the destination duration and carry volume, mute and playing state. Media seeking, buffering and browser autoplay policy still affect the handover. Parts of an extended intro have no equivalent in the backing, so those positions map to its beginning.
 

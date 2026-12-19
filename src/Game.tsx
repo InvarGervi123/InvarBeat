@@ -19,8 +19,7 @@ export function clock(t: number) {
   return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
 }
 
-/** Draw only the six-second visible window. The measured point is folded to
- * the closest octave to match scoring without altering the measured pitch. */
+/** Draw actual microphone pitch on a fixed scale covering the accepted vocal range. */
 function chart(
   canvas: HTMLCanvasElement,
   notes: number[],
@@ -31,9 +30,9 @@ function chart(
   const w = canvas.width,
     h = canvas.height;
   c.clearRect(0, 0, w, h);
-  const y = (n: number) => h / 2 - (n - 60) * 6;
+  const y = (n: number) => 10 + ((100 - n) * (h - 20)) / 68;
   c.fillStyle = "#ffffff22";
-  for (let n = 36; n <= 84; n += 4) c.fillRect(0, y(n), w, 1);
+  for (let n = 36; n <= 96; n += 4) c.fillRect(0, y(n), w, 1);
   for (let j = -40; j < 110; j++) {
     const n = notes[i + j];
     if (n) {
@@ -271,8 +270,7 @@ export function Game({
           lastObservation.current = { observation, expected };
           score.current!.add(i - state.origin, n);
           if (i >= 0 && i < pitchTrace.current.length) {
-            pitchTrace.current[i] =
-              n && expected ? n + 12 * Math.round((expected - n) / 12) : n;
+            pitchTrace.current[i] = n;
           }
           if (a.currentTime >= nextScoreUpdate) {
             nextScoreUpdate = a.currentTime + 0.16;

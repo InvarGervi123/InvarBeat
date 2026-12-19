@@ -18,7 +18,7 @@ The floor can also reject quiet singing. A louder periodic interferer or pitched
 
 ## Diagnostics during a take
 
-Open **Audio diagnostics** in karaoke. The panel shows RMS dBFS, raw pitch in Hz, expected Hz for the actual scored frame, Pitchy clarity, configured latency, scoring offset including half the analyser window, and both signed raw and octave-folded deviation. The white trace plots accepted observations against the purple reference. It folds the white trace to the nearest reference octave where a guide note exists.
+Open **Audio diagnostics** in karaoke. The panel shows RMS dBFS, raw pitch in Hz, expected Hz for the actual scored frame, Pitchy clarity, configured latency, scoring offset including half the analyser window, and both signed raw and octave-folded deviation. The white trace plots accepted observations against the purple reference. The trace shows the detected pitch without octave folding; scoring remains octave-tolerant.
 
 The note, clarity and level come from the same analyser window as scoring. The expected frequency uses the same latency-compensated frame, so a disagreement with playback may indicate a timing, guide or capture issue. No reference indication means that frame is unscored.
 
