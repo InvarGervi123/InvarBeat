@@ -1,5 +1,6 @@
 """Tk desktop editor for the private InvarBeat catalog."""
 
+import argparse
 from datetime import date
 import json
 from pathlib import Path
@@ -9,17 +10,18 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 import webbrowser
 
-from .album_manager_data import CatalogDraft, load_json, lyric_rows, parse_cues
+from .album_manager_data import CatalogDraft, git, load_json, lyric_rows, parse_cues
 
 
 class AlbumManager:
     """A local draft editor. Git publishing is only reachable after confirmation."""
 
-    def __init__(self, root):
+    def __init__(self, root, album_id=None):
         self.root = root
         self.draft = CatalogDraft()
         self.album = None
         self.song = None
+        self.close_sync = None
         self.events = Queue()
         self.busy = False
         self.status = tk.StringVar(value="Save edits to the local draft before selecting another item.")
@@ -69,15 +71,22 @@ class AlbumManager:
             ("Generate pitch + alignment", self.generate), ("Preview", self.preview),
         ])
         self.buttons(song_form, 8, [("New song", self.new_song), ("Remove song", self.delete_song),
-                                    ("Align words", self.align_words), ("Edit word times", self.edit_word_times)])
+                                    ("Align lyrics", self.align_untimed), ("Align words", self.align_words), ("Edit word times", self.edit_word_times)])
+        self.buttons(song_form, 9, [("Lyrics Sync / סנכרון מילים", self.sync_lyrics)])
         bottom = ttk.Frame(root, padding=(12, 0, 12, 10))
         bottom.pack(fill="x")
         ttk.Button(bottom, text="Validate draft", command=self.safe(self.validate)).pack(side="left")
         ttk.Button(bottom, text="Publish…", command=self.safe(self.publish)).pack(side="left", padx=6)
         ttk.Label(bottom, textvariable=self.status, wraplength=650).pack(side="left", padx=8)
         self.refresh()
-        self.load_album(self.draft.albums[0] if self.draft.albums else None)
-        self.load_song(self.draft.songs[0] if self.draft.songs else None)
+        album = next((a for a in self.draft.albums if a["id"] == album_id), None)
+        self.load_album(album or (self.draft.albums[0] if self.draft.albums else None))
+        song = next((s for s in self.draft.songs if album and s.get("albumId") == album_id), None)
+        self.load_song(song or (self.draft.songs[0] if self.draft.songs else None))
+        if song:
+            tabs.select(songs)
+            self.refresh()
+            self.song_list.see(self.song_list.curselection()[0])
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.after(100, self.poll)
 
@@ -86,6 +95,8 @@ class AlbumManager:
         if self.busy:
             self.status.set("Wait for the current operation to finish before closing.")
         else:
+            if self.close_sync:
+                self.close_sync()
             self.root.destroy()
 
     def pane(self, parent, select):
@@ -198,7 +209,7 @@ class AlbumManager:
         self.load_album(None)
 
     def choose_art(self):
-        name = filedialog.askopenfilename(filetypes=[("Artwork", "*.png *.jpg *.jpeg *.webp")])
+        name = filedialog.askopenfilename(filetypes=[("Artwork / עטיפה", "*.png *.jpg *.jpeg *.webp *.svg")])
         if name:
             self.artwork.set(self.draft.import_asset(Path(name), artwork=True))
 
@@ -324,6 +335,20 @@ class AlbumManager:
         self.status.set("Aligning the saved lyrics against local audio…")
         self.background(lambda: self.draft.align_words(song), lambda count: self.status.set(f"Saved {count} supported word timings. Review before publishing."))
 
+    def align_untimed(self):
+        """Stage uncertain timing proposals without blocking the desktop."""
+        self.save_song()
+        song = self.song
+        self.status.set("Aligning supplied lyrics locally; this may take several minutes…")
+        def done(result):
+            if result.get("reviewOnly"):
+                count = sum(row["reason"].endswith("proposal; review required") for row in result["review"])
+                self.status.set(f"{count} line proposals saved for review / נשמרו {count} הצעות שורות לבדיקה")
+                return
+            self.set_lyrics(result["lines"])
+            self.status.set(f"{result['matched']} lines timed; {result['unmatched']} need timing. All proposals require review; see the review report.")
+        self.background(lambda: self.draft.align_untimed(song), done)
+
     def edit_word_times(self):
         """Edit exact seconds with a numbered cue and word reference alongside."""
         self.save_song()
@@ -359,6 +384,54 @@ class AlbumManager:
 
         ttk.Button(window, text="Save timings", command=self.safe(save)).pack(pady=10)
 
+    def sync_lyrics(self):
+        """Open the private original-clock workspace and apply reviewed marks explicitly."""
+        from .lyric_sync import LyricSync
+        from .lyric_sync_server import serve_sync
+
+        self.save_song()
+        song = self.song
+        session = LyricSync(self.draft, song)
+        try:
+            url, stop = serve_sync(session)
+        except OSError:
+            session.close()
+            raise
+        window = tk.Toplevel(self.root)
+        window.title("InvarBeat · Lyrics Sync / סנכרון מילים")
+        window.transient(self.root)
+        window.grab_set()
+        body = ttk.Frame(window, padding=14)
+        body.pack(fill="both", expand=True)
+        message = tk.StringVar(value="Progress is saved in the browser workspace. / ההתקדמות נשמרת במרחב הסנכרון.")
+        if session.source["offset"] is None:
+            message.set("Verify the audio pair before applying timings. / יש לאמת את זוג ההקלטות לפני החלת התזמונים.")
+        ttk.Label(body, textvariable=message, wraplength=530).pack(fill="x")
+        address = tk.StringVar(value=url)
+        ttk.Entry(body, textvariable=address, state="readonly").pack(fill="x", pady=8)
+
+        def apply():
+            count = session.apply(self.draft, song)
+            self.set_lyrics(self.draft.lyrics(song))
+            message.set(f"Applied {count} confirmed lines to the draft. / הוחלו {count} שורות מאושרות בטיוטה.")
+            self.status.set(message.get())
+
+        def close():
+            stop()
+            self.close_sync = None
+            window.destroy()
+
+        commands = ttk.Frame(body)
+        commands.pack(fill="x")
+        ttk.Button(commands, text="Open workspace / פתיחת מרחב הסנכרון",
+                   command=lambda: webbrowser.open(url)).pack(side="left", padx=2)
+        ttk.Button(commands, text="Apply confirmed timings / החלת תזמונים מאושרים",
+                   command=self.safe(apply), state="normal" if session.source["offset"] is not None else "disabled").pack(side="left", padx=2)
+        ttk.Button(commands, text="Close / סגירה", command=close).pack(side="left", padx=2)
+        self.close_sync = close
+        window.protocol("WM_DELETE_WINDOW", close)
+        webbrowser.open(url)
+
     def preview(self):
         self.save_song()
         webbrowser.open(self.draft.preview(self.song).resolve().as_uri())
@@ -381,20 +454,25 @@ class AlbumManager:
         note = simpledialog.askstring("Publish release", "Changelog entry", initialvalue="Updated the InvarBeat catalog.", parent=self.root)
         if not note or not note.strip():
             return
-        if not messagebox.askyesno("Confirm Git publish", f"Build v{version}, commit the saved draft and push to origin/main? This starts the configured Render auto-deploy.", parent=self.root):
+        staged = bool(git("diff", "--cached", "--name-only"))
+        scope = "\n\nThe release will include all staged Git changes. / הגרסה תכלול את כל השינויים שהוכנו ב־Git." if staged else ""
+        if not messagebox.askyesno("Confirm Git publish", f"Build v{version}, commit the saved draft and push to origin/main? This starts the configured Render auto-deploy.{scope}", parent=self.root):
             return
         self.status.set("Building and publishing the confirmed release…")
         self.background(
-            lambda: self.draft.publish(version, date.today().isoformat(), note.strip()),
+            lambda: self.draft.publish(version, date.today().isoformat(), note.strip(), include_staged=staged),
             lambda commit: self.status.set(f"Published {commit} to origin/main. Check the Render deployment dashboard."),
         )
 
 
 def main():
     """Launch from the repository root via the supplied launcher."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--album", help="Open on the first song of this album ID")
+    options = parser.parse_args()
     root = tk.Tk()
     try:
-        AlbumManager(root)
+        AlbumManager(root, options.album)
     except Exception as exc:
         messagebox.showerror("InvarBeat", str(exc))
         root.destroy()

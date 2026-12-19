@@ -68,14 +68,16 @@ def keep_recovered_words(reference, cue, candidates):
 class WordAligner:
     """Compare acoustic alignment of the full mix and a backing-reduced vocal."""
 
-    def __init__(self, device="cpu"):
+    def __init__(self, device="cpu", *, model_path=None, local_files_only=False):
+        """Open the configured Whisper checkpoint or an explicit local snapshot."""
         if device == "cuda":
             import torch  # Load CUDA libraries before CTranslate2 on Windows.
         from faster_whisper import WhisperModel
         self.model = WhisperModel(
-            os.environ.get("WHISPER_PATH", "turbo"),
+            str(model_path) if model_path is not None else os.environ.get("WHISPER_PATH", "turbo"),
             device=device,
             compute_type="int8_float16" if device == "cuda" else "int8",
+            local_files_only=local_files_only,
         )
 
     def candidate(self, samples, start, end, words, language):

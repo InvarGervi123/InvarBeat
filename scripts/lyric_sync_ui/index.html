@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lyrics Sync · InvarBeat</title>
+  <link rel="stylesheet" href="sync.css">
+  <script src="sync.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><p class="section" data-label="app"></p><h1 id="title" dir="auto"></h1></div>
+      <button id="language" type="button" aria-label="Change language">עברית</button>
+    </header>
+    <section class="player" aria-labelledby="original-label">
+      <p class="section" id="original-label" data-label="original"></p>
+      <audio id="audio" controls preload="metadata" src="audio"></audio>
+      <div class="bar">
+        <button id="back" type="button">−5 s</button>
+        <button id="forward" type="button">+5 s</button>
+        <button id="stamp" class="primary" type="button" data-label="stamp"></button>
+        <button id="mark-end" type="button" data-label="markEnd"></button>
+        <button id="undo" type="button" data-label="undo"></button>
+      </div>
+      <p class="hint" data-label="keys"></p>
+    </section>
+    <div class="layout">
+      <section class="song" aria-labelledby="list-label">
+        <div class="between"><h2 id="list-label" data-label="lines"></h2><output id="progress"></output></div>
+        <ol id="lines"></ol>
+      </section>
+      <section class="review" aria-labelledby="selected-label">
+        <h2 id="selected-label" data-label="selected"></h2>
+        <p id="lyric" dir="auto"></p>
+        <button id="replay" type="button" data-label="replay"></button>
+        <form id="correction">
+          <label><span data-label="start"></span><input id="start" type="number" step=".001" min="0" inputmode="decimal" required></label>
+          <label><span data-label="end"></span><input id="end" type="number" step=".001" min="0" inputmode="decimal" required></label>
+          <div class="bar">
+            <button id="set" type="submit" data-label="set"></button>
+            <button id="clear" type="button" data-label="clear"></button>
+          </div>
+        </form>
+        <div id="proposals"></div>
+        <div class="between words-head">
+          <h2 data-label="words"></h2><button id="retry" type="button" data-label="retry"></button>
+        </div>
+        <p id="word-note" class="hint"></p>
+        <ul id="words"></ul>
+      </section>
+    </div>
+    <footer><p id="notice" role="status"></p><p id="apply-hint" class="hint"></p></footer>
+  </main>
+</body>
+</html>

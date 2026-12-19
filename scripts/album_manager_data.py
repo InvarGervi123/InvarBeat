@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 from uuid import uuid4
+from xml.etree import ElementTree
 
 from .import_album import add_word_estimates, cached_reference, duration, verified
 
@@ -28,10 +29,44 @@ def write_json(path, data):
     temporary.replace(path)
 
 
+def static_svg(data):
+    """Allow self-contained vector shapes, gradients and text without active SVG features."""
+    namespace = "{http://www.w3.org/2000/svg}"
+    tags = {"svg", "title", "desc", "defs", "g", "path", "rect", "circle", "ellipse", "line",
+            "polygon", "polyline", "text", "tspan", "linearGradient", "radialGradient", "stop"}
+    attributes = {"viewBox", "role", "aria-labelledby", "id", "width", "height", "x", "y", "x1", "x2",
+                  "y1", "y2", "cx", "cy", "r", "rx", "ry", "fx", "fy", "d", "points", "transform",
+                  "fill", "fill-opacity", "opacity", "stroke", "stroke-width", "stroke-linecap",
+                  "stroke-linejoin", "stroke-opacity", "stop-color", "stop-opacity", "offset",
+                  "gradientTransform", "gradientUnits", "font-family", "font-size", "font-weight",
+                  "letter-spacing", "direction", "text-anchor"}
+    if len(data) > 500_000:
+        return False
+    try:
+        text = data.decode("utf-8-sig")
+        if "<!" in text or "<?" in text:
+            return False
+        root = ElementTree.fromstring(text)
+    except (UnicodeError, ElementTree.ParseError):
+        return False
+    return root.tag == namespace + "svg" and all(
+        node.tag in {namespace + tag for tag in tags}
+        and all(key in attributes and "\\" not in value and
+                ("url" not in value.lower() or re.fullmatch(r"url\(#[\w-]+\)", value))
+                for key, value in node.attrib.items())
+        for node in root.iter()
+    )
+
+
 def lyric_rows(path, title):
     """Read plain lines, Markdown song sections, correction JSON or timed TSV."""
     if path.suffix.lower() == ".json":
-        return load_json(path)["lines"]
+        data = load_json(path)
+        if "lines" in data:
+            return data["lines"]
+        if title not in data or not isinstance(data[title], str):
+            raise ValueError("JSON lyrics do not contain this exact song title.")
+        return [[None, None, line] for line in data[title].splitlines() if line.strip()]
     text = path.read_text(encoding="utf-8-sig")
     if path.suffix.lower() != ".md":
         return parse_cues(text)
@@ -159,14 +194,15 @@ class CatalogDraft:
         if path.stat().st_size > 100_000_000:
             raise ValueError("Files larger than 100 MB cannot be published through ordinary Git.")
         ext = path.suffix.lower()
-        allowed = (".png", ".jpg", ".jpeg", ".webp") if artwork else (".mp3", ".wav", ".flac", ".ogg")
+        allowed = (".png", ".jpg", ".jpeg", ".webp", ".svg") if artwork else (".mp3", ".wav", ".flac", ".ogg")
         if ext not in allowed:
             raise ValueError("Choose a supported image or audio file.")
         data = path.read_bytes()
         if artwork:
-            valid = data.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")) or data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+            valid = static_svg(data) if ext == ".svg" else (
+                data.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")) or data[:4] == b"RIFF" and data[8:12] == b"WEBP")
             if not valid:
-                raise ValueError("Artwork must be a valid PNG, JPEG or WebP file.")
+                raise ValueError("Choose a valid PNG, JPEG, WebP or static SVG. / יש לבחור תמונה תקינה או SVG סטטי.")
         seconds = None if artwork else duration(data)
         key = sha256(data).hexdigest()[:16]
         url = f"/{'albums' if artwork else 'songs'}/{key}{ext}"
@@ -227,6 +263,52 @@ class CatalogDraft:
         self.save_word_timings(song, words)
         return sum(map(len, words.values()))
 
+    def align_untimed(self, song):
+        """Stage offline line and word proposals, retaining uncertain and unmatched lines."""
+        from .align_lines import align_lyrics
+        from .lyric_sync import sync_source
+        if not song.get("original"):
+            raise ValueError("An original recording is required.")
+        cues = self.lyrics(song)
+        if not cues:
+            raise ValueError("Import lyrics first.")
+        if not hasattr(self, "aligner"):
+            from .align_words import WordAligner
+            self.aligner = WordAligner(os.environ.get("INVARBEAT_ALIGN_DEVICE", "cpu"))
+        original = self.path(song["original"]["url"])
+        backing = self.path(song["back"]["url"]) if song.get("back") else None
+        offset = song.get("offset") if song.get("ref") else None
+        ctc_path = os.environ.get("INVARBEAT_HEBREW_CTC_PATH")
+        hebrew_path = os.environ.get("INVARBEAT_HEBREW_WHISPER_PATH")
+        text = " ".join(cue[2] for cue in cues)
+        if len(re.findall(r"[\u05d0-\u05ea]", text)) > len(re.findall("[A-Za-z]", text)) and backing and offset is not None:
+            if bool(ctc_path) != bool(hebrew_path):
+                raise ValueError("Set both INVARBEAT_HEBREW_CTC_PATH and INVARBEAT_HEBREW_WHISPER_PATH.")
+            if ctc_path and hebrew_path:
+                from .align_ctc import HebrewLyricAligner
+                if not hasattr(self, "hebrew_aligner"):
+                    self.hebrew_aligner = HebrewLyricAligner(
+                        ctc_path, hebrew_path, self.aligner.model, os.environ.get("INVARBEAT_ALIGN_DEVICE", "cpu"))
+                result = self.hebrew_aligner.propose(original, backing, offset, cues,
+                                                    retained_words=self.word_timings(song))
+                result["source"] = sync_source(song)
+                report = self.folder / "reviews" / (song["id"] + ".ctc-gaps.json")
+                write_json(report, result)
+                return result
+        existing = self.word_timings(song)
+        result = align_lyrics(self.aligner, original, backing, offset, cues)
+        result["source"] = sync_source(song)
+        self.cues[song["id"]] = result["lines"]
+        # Proposed words remain in the report until a person reviews them.
+        # Otherwise the preview would incorrectly present them as trusted anchors.
+        retained = {str(i): existing[str(i)] for i, line in enumerate(cues)
+                    if str(i) in existing and line == result["lines"][i]}
+        self.word_drafts[song["id"]] = {"lines": result["lines"], "words": retained}
+        report = self.folder / "reviews" / (song["id"] + ".json")
+        write_json(report, result)
+        self.persist()
+        return result
+
     def change_audio(self, song, role, track):
         """A changed source pair invalidates its old alignment and pitch reference."""
         old = song.get(role, {})
@@ -266,6 +348,7 @@ class CatalogDraft:
             raise ValueError("The audio versions did not yield a verified alignment and melody. This song can stay listen-only.")
         song["offset"] = reference["offset"]
         song["ref"] = f"/songs/{song['id']}.json"
+        song.pop("listenOnly", None)
         reference["lines"] = self.cues[song["id"]]
         if words:
             reference["words"] = words
@@ -295,7 +378,9 @@ class CatalogDraft:
             if any(not self.path(track["url"]).is_file() for track in tracks):
                 raise ValueError(f"Missing audio for {title}.")
             cues = self.lyrics(song)
-            if cues and not song.get("ref"):
+            if song.get("listenOnly") and (song.get("ref") or song.get("offset") is not None):
+                raise ValueError(f"{title} is designated listen-only and must have no karaoke reference or offset.")
+            if cues and not song.get("ref") and not song.get("listenOnly"):
                 raise ValueError(f"Generate a reference for {title} to publish its lyrics.")
             if song.get("ref"):
                 ref = load_json(self.path(song["ref"]))
@@ -304,7 +389,10 @@ class CatalogDraft:
                         or ref["offset"] != song.get("offset")
                         or abs(len(ref["pitch"]) * .04 - back) > .05):
                     raise ValueError(f"Invalid karaoke reference for {title}. Generate it again.")
-                validate_cues(cues, back)
+                try:
+                    validate_cues(cues, back)
+                except ValueError as exc:
+                    raise ValueError(f"{title} · {exc}") from exc
                 validate_words(self.word_timings(song), cues, back)
 
     def preview(self, song):
@@ -459,12 +547,15 @@ for (const [start, end, text] of cues) {{
                 remove.add(Path("corrections") / (song["id"] + ".json"))
         return put, remove
 
-    def publish(self, version, date, note):
-        """Publish the confirmed draft through a clean, up-to-date private main."""
+    def publish(self, version, date, note, *, include_staged=False):
+        """Publish the draft and optionally approved index changes in a single commit."""
         if self.baseline != [load_json(self.public / name) for name in ("albums.json", "catalog.json")]:
             raise ValueError("The checkout's catalog changed. Reopen the draft before publishing.")
-        if git("status", "--porcelain") or git("branch", "--show-current") != "main":
-            raise ValueError("Publish from a clean main checkout. Commit or stash your other changes first.")
+        if (git("branch", "--show-current") != "main" or git("diff", "--name-only")
+                or git("ls-files", "--others", "--exclude-standard")):
+            raise ValueError("Publish from main with all release changes staged and the working tree clean.")
+        if git("diff", "--cached", "--name-only") and not include_staged:
+            raise ValueError("Confirm that the staged changes are part of the release.")
         git("fetch", "origin", "main")
         if git("rev-parse", "HEAD") != git("rev-parse", "origin/main"):
             raise ValueError("Local main and origin/main must match before publishing.")
@@ -479,7 +570,8 @@ for (const [start, end, text] of cues) {{
         text = changelog.read_text(encoding="utf8")
         put[changelog] = text.replace("# Changelog", f"# Changelog\n\n## {version} — {date}\n\n- {note}", 1).encode()
         touched = sorted(set(put) | {path for path in remove if path.is_file()})
-        # The initial clean-tree check lets a failed build roll back exactly the release paths.
+        index = git("write-tree")
+        # The initial worktree check lets a failed build restore the exact release paths and index.
         snapshots = {path: path.read_bytes() if path.is_file() else None for path in touched}
         try:
             for path, data in put.items():
@@ -500,7 +592,7 @@ for (const [start, end, text] of cues) {{
             git("add", "-A", "--", *(str(path) for path in touched))
             git("commit", "-m", f"Publish InvarBeat catalog v{version}")
         except Exception:
-            subprocess.run(["git", "reset", "-q", "--", *map(str, touched)], check=False)
+            git("read-tree", index)
             for path, before in snapshots.items():
                 if before is None:
                     path.unlink(missing_ok=True)
@@ -510,7 +602,8 @@ for (const [start, end, text] of cues) {{
         for url in self.assets(self.albums, self.songs):
             self.path(url, staged=True).unlink(missing_ok=True)
         self.baseline = deepcopy([self.albums, self.songs])
-        self.cues = {}
+        self.cues = {s["id"]: self.cues[s["id"]] for s in self.songs
+                     if s.get("listenOnly") and s["id"] in self.cues}
         self.word_drafts = {}
         self.persist()
         try:

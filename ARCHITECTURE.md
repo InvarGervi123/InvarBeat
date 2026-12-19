@@ -30,6 +30,10 @@ The importer reads ZIP members in memory. It writes only digest-based filenames,
 
 Each reference stores three [lag in samples, strength] checks and a signed offset in seconds. Original time equals backing time plus offset. The importer crops or pads the original once, so the game must never apply the offset again. INVAR uses TOXIC with +1144 samples (+71.5 ms). Two longer intros measured +186744 and +356343 samples.
 
+Album Manager can use local Hebrew Whisper and XLS-R CTC for untimed Hebrew-heavy imports. The model aligns the supplied lyric words against the original and the backing-reduced signal on the original clock. Agreement gates produce a private review report. The verified pair offset maps proposals to the backing clock. The review operation leaves the editable draft intact until a maintainer enters the reviewed times.
+
+Lyrics Sync runs a private loopback browser player from Album Manager. The original recording is streamed directly from the saved asset. Progress is keyed by recording and exact lyric text, independent of the draft. The word worker aligns confirmed windows and keeps acoustic spans and display estimates separate. Applying a workspace requires a verified audio pair and writes only confirmed cuts and supported word spans to the draft.
+
 To estimate vocals from a full mix, the importer measures relative gain in energetic backing bins and attenuates the corresponding short-time Fourier magnitudes. It preserves phase, then inverts the transform. This is approximate. Reverb, harmonies and arrangement differences can leave residual instruments or remove some singing. Praat autocorrelation selects periodic frames. The pitch array contains integer MIDI every 40 ms with zero for unvoiced samples. A minimum of 25 voiced frames gates game availability. Local Whisper word timings become [start, end, text] cues on the same backing timeline. Manual corrections take precedence. Preview edits are stored per song on the current device. They can be exported in the importer format.
 
 ## Playback and scoring

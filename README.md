@@ -4,7 +4,7 @@
 
 Created & Developed by Invar Gervi
 
-**Browser karaoke with local microphone scoring, synchronized Hebrew and English lyrics, and downloadable takes.** InvarBeat uses React, TypeScript, Web Audio and Pitchy. The private catalog contains 11 songs by Yam I Am Unfiltered. The maintainer prepares the timing and pitch data offline.
+**Browser karaoke with local microphone scoring, synchronized Hebrew and English lyrics, and downloadable takes.** InvarBeat uses React, TypeScript, Web Audio and Pitchy. The private catalog contains 23 songs across two albums. The maintainer prepares the timing and pitch data offline. The second album has no supplied lyrics; one song remains listen-only because its audio alignment did not pass verification.
 
 | Audio engineering guide | What you will find |
 | --- | --- |
@@ -131,17 +131,29 @@ python -m venv .venv
 - **Windows**. Use the Python installer with Tcl/Tk enabled. Run `.venv\Scripts\python.exe -m pip install -r scripts/requirements.txt`, then double-click `album-manager.cmd` or run it from the repository root.
 - **Linux**. Install your distribution's Python Tk and venv packages, such as `python3-tk` and `python3-venv` on Debian or Ubuntu. Run `.venv/bin/python -m pip install -r scripts/requirements.txt`, then `./album-manager.sh`.
 
-1. On **Albums**, enter a title, album artist credit and optional PNG, JPEG or WebP cover. Save to the draft. Deleting an album moves its songs to Singles.
+1. On **Albums**, enter a title, album artist credit and optional PNG, JPEG, WebP or static SVG cover. Save to the draft. Deleting an album moves its songs to Singles.
 2. On **Songs**, enter the song title and track artist credit, choose an album or Single, and import an original and/or instrumental. MP3 is the most portable format. Audio staging preserves the source bytes. Save edits before selecting another item.
 3. Import lyrics from text, Markdown, TSV, or existing correction JSON. Untimed lines get blank timestamps. Enter start seconds, end seconds and lyric text separated by tabs. Use the instrumental clock. Generate pitch and alignment for both audio versions. Generation reuses cached audio analyses where possible and keeps the imported lyrics.
 4. **Preview** opens both mixes and timed cues in your browser from local files. **Validate draft** checks media, memberships, alignment and non-overlapping timestamps. A track with no valid reference remains listen-only.
-5. On a clean, up-to-date `main`, choose **Publish…**, enter a new version and changelog entry, and confirm. The manager builds, commits, and pushes to `origin/main` using your configured Git credential helper or SSH. The linked Render Static Site deploys on commits to `main` when Auto-Deploy is **On Commit**. [Render automatic deployments](https://render.com/docs/deploys#automatic-deploys)
+5. On an up-to-date `main`, choose **Publish…**, enter a new version and changelog entry, and confirm. Any companion changes must already be staged in Git, with no unstaged or untracked release files. The confirmation identifies when those changes will be included. The manager builds, creates one release commit, and pushes to `origin/main` using your configured Git credential helper or SSH. The linked Render Static Site deploys on commits to `main` when Auto-Deploy is **On Commit**. [Render automatic deployments](https://render.com/docs/deploys#automatic-deploys)
 
 Drafts and previews are held in `.cache/album-manager`. Push failures leave the local release commit intact. Resolve the Git error and retry `git push origin main` from the terminal. Keep your private repository and original source audio.
 
 ### Word timing and review
 
+Open **Lyrics Sync / סנכרון מילים** on a saved song to play the original mix and mark the supplied lyrics. Press **Space** at each line's start. Each stamp closes the preceding open line at that point. Press **E** or use **Mark end** for an exact end, including the final line. Select any row to replay it, seek in the audio player, review a saved proposal, or type corrected times. **Undo** restores the previous mark.
+
+Confirmed windows queue word alignment in the background. Acoustic spans and display estimates are labeled separately. The tool uses the existing local Hebrew CTC checkpoint for Hebrew and local multilingual Whisper for other supported text. It finds cached snapshots or uses `INVARBEAT_HEBREW_CTC_PATH` and `WHISPER_PATH`. Display estimates are available when acoustic alignment is unavailable, including on songs with no verified backing offset.
+
+Progress, undo history, and the saved playhead live under `.cache/album-manager/sync`. Reopen the same song to resume. With a verified pair, choose **Apply confirmed timings** in the Album Manager window after reviewing the lines and words. This converts them once to the backing clock and writes to the local draft. Reapply after word alignment finishes if you applied the line marks first.
+
+A draft song designated `listenOnly` keeps its in-progress lyrics in Album Manager. The published catalog includes its audio and credits and has no karaoke reference or backing offset.
+
 After generating the song reference, use **Align words** in Album Manager. The tool runs the local multilingual Whisper model against the original and a backing-reduced copy. Set `WHISPER_PATH` to the local model directory and optionally set `INVARBEAT_ALIGN_DEVICE=cuda`. Only consistent word timings are exported as alignment anchors. Generating a reference with timed cues, previewing edits, and publishing automatically fill the remaining word spans from cue boundaries, syllable weights and cached vocal energy. The preview marks estimates with a dashed underline. This step needs no Whisper model.
+
+For untimed text, **Align lyrics** first uses local recognition to locate candidate passages, then forced-aligns the supplied text. Unmatched or conflicting lines remain untimed. Every proposed line and word needs listening review; proposals and reasons are saved in `.cache/album-manager/reviews/<song-id>.json`. Proposed words stay in that report until reviewed and entered with **Edit word times**. A song without a verified audio-pair offset has original-clock proposals only and remains listen-only. Keep the complete supplied source text separately, including blank lines.
+
+For Hebrew-heavy tracks with a verified audio pair, **Align lyrics** can use the Hebrew CTC review pipeline. Install PyTorch and Transformers in the manager environment. Point `WHISPER_PATH` to a local multilingual Whisper model, `INVARBEAT_HEBREW_WHISPER_PATH` to the local ivrit.ai CTranslate2 model, and `INVARBEAT_HEBREW_CTC_PATH` to the local Hebrew XLS-R model. Run with `HF_HUB_OFFLINE=1` for offline use. The manager writes `<song-id>.ctc-gaps.json` in the reviews folder. It reuses cached acoustic scores and fits missing text between reliable timings without changing the draft. The report distinguishes acoustic word proposals, partial word proposals for untimed lines, and display estimates. Copy verified line times into the lyrics editor, then use **Edit word times** for verified word spans. [Pilot results and model setup](docs/audio/alignment.md#unpublished-hebrew-lyric-pilot)
 
 **Edit word times** shows the original text with zero-based cue and word numbers. Enter `[word, start, end]` on the instrumental clock. For manually verified phonemes, you can append interior anchors such as `[[seconds, fraction]]`. Each fraction is the position through the displayed word from its reading edge. Editing a cue invalidates its word times. Other cues retain their timings.
 
