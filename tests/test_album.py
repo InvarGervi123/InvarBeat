@@ -75,7 +75,7 @@ class AlbumTests(unittest.TestCase):
                 self.assertTrue(all(a[1] <= b[0] for a, b in zip(corrected, corrected[1:])))
 
     def test_second_album_import(self):
-        """Keep all imported pairs, empty unsupplied lyrics and the rejected alignment."""
+        """Keep imported pairs, supplied lyrics and the rejected alignment."""
         songs = json.loads(Path("public/catalog.json").read_text(encoding="utf8"))
         songs = [song for song in songs if song.get("albumId") == "invarbeat-songs"]
         self.assertEqual(len(songs), 12)
@@ -89,5 +89,8 @@ class AlbumTests(unittest.TestCase):
         for song in songs:
             if song.get("ref"):
                 ref = json.loads(Path("public" + song["ref"]).read_text(encoding="utf8"))
-                self.assertEqual(ref["lines"], [])
+                supplied = json.loads(Path("corrections/invarbeat-new-lyrics.json").read_text(encoding="utf8"))[song["title"]]
+                self.assertEqual([line[2] for line in ref["lines"]], [line for line in supplied.splitlines() if line.strip()])
+                self.assertTrue(all(a[1] <= b[0] for a, b in zip(ref["lines"], ref["lines"][1:])))
+                self.assertEqual(sum(len(v) for key in ("words", "estimatedWords") for v in ref.get(key, {}).values()), sum(len(row[2].split()) for row in ref["lines"]))
                 self.assertGreaterEqual(sum(bool(note) for note in ref["pitch"]), 25)

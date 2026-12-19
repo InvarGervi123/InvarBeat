@@ -221,3 +221,5 @@ Static hosting exposes audio URLs to site visitors even when the repository is p
 Copyright 2026 Invar Gervi. Software is licensed under [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and [CONTRIBUTING.md](CONTRIBUTING.md). Recordings, compositions, lyrics, song-specific reference data and artwork are excluded. Third-party runtime notices are assembled in dist/licenses.txt.
 
 For public software distribution export a new clean repository without private history, music, artwork or corrections. Supply authorized replacement art, an empty catalog or cleared examples and adapt album-specific tests. Removing files from the latest commit alone leaves earlier recordings accessible.
+
+Automatic lyric alignment stages existing acoustic proposals and fills missing line intervals proportionally between anchors. Missing word spans are estimated during preview and reference generation. These estimates are approximate; listen-only songs remain unchanged.

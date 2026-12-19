@@ -341,12 +341,8 @@ class AlbumManager:
         song = self.song
         self.status.set("Aligning supplied lyrics locally; this may take several minutes…")
         def done(result):
-            if result.get("reviewOnly"):
-                count = sum(row["reason"].endswith("proposal; review required") for row in result["review"])
-                self.status.set(f"{count} line proposals saved for review / נשמרו {count} הצעות שורות לבדיקה")
-                return
-            self.set_lyrics(result["lines"])
-            self.status.set(f"{result['matched']} lines timed; {result['unmatched']} need timing. All proposals require review; see the review report.")
+            self.set_lyrics(self.draft.lyrics(song))
+            self.status.set("Automatic lyric timings saved; estimates may be approximate. / תזמוני מילים אוטומטיים נשמרו; התזמון משוער.")
         self.background(lambda: self.draft.align_untimed(song), done)
 
     def edit_word_times(self):

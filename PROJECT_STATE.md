@@ -70,3 +70,7 @@ Album Manager now opens Lyrics Sync for manual original-clock cueing and proposa
 ## v1.6.0 release preparation
 
 The SVG cover is staged in the new album draft. The jingle is designated listen-only, and its lyrics can remain in private sync progress. A disposable v1.6.0 rehearsal verified browser cueing and resume, application on the backing clock, catalog validation, a production build, and a single release commit pushed to a local bare Git repository. It preserved all 23 tracks and artist credits. The real release awaits the maintainer’s synchronization review and approval.
+
+## v1.6.0 release
+
+The new album has automatic approximate line and word timings for its 11 playable tracks. The jingle remains listen-only. Timing accuracy has not been independently measured.

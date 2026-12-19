@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0 — 2026-12-19
+
+- Add a new album with automatically estimated lyric timing.
+
 ## 1.5.6 — 2026-12-19
 
 - Show actual live microphone pitch on a fixed vocal-range scale; scoring remains octave-tolerant.

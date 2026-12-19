@@ -1,1 +1,7 @@
-{"version":"1.5.6","releaseDate":"2026-12-19","changelog":["Show actual microphone pitch without reference-dependent octave jumps."]}
+{
+  "version": "1.6.0",
+  "releaseDate": "2026-12-19",
+  "changelog": [
+    "Add a new album with automatically estimated lyric timing."
+  ]
+}

@@ -263,6 +263,51 @@ class CatalogDraft:
         self.save_word_timings(song, words)
         return sum(map(len, words.values()))
 
+    def apply_automatic_lyrics(self, song, proposal):
+        """Stage proposed anchors and proportional estimates on the backing clock."""
+        from .lyric_estimates import syllable_weight
+        if not song.get("ref") or not song.get("back") or song.get("listenOnly"):
+            raise ValueError("A verified playable audio pair is required.")
+        current = self.lyrics(song)
+        proposed = proposal["lines"]
+        if [r[2] for r in current] != [r[2] for r in proposed]:
+            raise ValueError("Proposal lyrics do not match the draft.")
+        duration = song["back"]["duration"]
+        rows = deepcopy(current)
+        for i, row in enumerate(rows):
+            if row[0] is None and proposed[i][0] is not None:
+                a, b = proposed[i][:2]
+                prior = max((r[1] for r in rows[:i] if r[1] is not None), default=0)
+                following = min((r[0] for r in current[i + 1:] if r[0] is not None), default=duration)
+                if prior <= a < b <= following:
+                    row[:2] = [a, b]
+        fixed = [-1] + [i for i, row in enumerate(rows) if row[0] is not None] + [len(rows)]
+        for left, right in zip(fixed, fixed[1:]):
+            start = rows[left][1] if left >= 0 else 0.0
+            end = rows[right][0] if right < len(rows) else duration
+            if end <= start and right > left + 1:
+                raise ValueError("No room between existing lyric anchors.")
+            weights = [sum(syllable_weight(w) for w in rows[i][2].split()) for i in range(left + 1, right)]
+            total = sum(weights)
+            cursor = start
+            for i, weight in zip(range(left + 1, right), weights):
+                stop = end if i == right - 1 else cursor + (end - start) * weight / total
+                rows[i][:2] = [cursor, stop]
+                cursor = stop
+        validate_cues(rows, duration)
+        existing = self.word_timings(song)
+        words = {k: deepcopy(v) for k, v in proposal.get("words", {}).items()
+                 if rows[int(k)] == proposed[int(k)]}
+        for i, row in enumerate(current):
+            if row != rows[i]:
+                existing.pop(str(i), None)
+        words.update(existing)
+        validate_words(words, rows, duration)
+        self.cues[song["id"]] = rows
+        self.word_drafts[song["id"]] = {"lines": rows, "words": words}
+        self.persist()
+        return rows
+
     def align_untimed(self, song):
         """Stage offline line and word proposals, retaining uncertain and unmatched lines."""
         from .align_lines import align_lyrics
@@ -294,19 +339,20 @@ class CatalogDraft:
                 result["source"] = sync_source(song)
                 report = self.folder / "reviews" / (song["id"] + ".ctc-gaps.json")
                 write_json(report, result)
+                self.apply_automatic_lyrics(song, result)
                 return result
         existing = self.word_timings(song)
         result = align_lyrics(self.aligner, original, backing, offset, cues)
         result["source"] = sync_source(song)
-        self.cues[song["id"]] = result["lines"]
-        # Proposed words remain in the report until a person reviews them.
+        # Preserve existing timings while merging the proposal.
         # Otherwise the preview would incorrectly present them as trusted anchors.
         retained = {str(i): existing[str(i)] for i, line in enumerate(cues)
                     if str(i) in existing and line == result["lines"][i]}
-        self.word_drafts[song["id"]] = {"lines": result["lines"], "words": retained}
         report = self.folder / "reviews" / (song["id"] + ".json")
         write_json(report, result)
         self.persist()
+        if offset is not None and not song.get("listenOnly"):
+            self.apply_automatic_lyrics(song, result)
         return result
 
     def change_audio(self, song, role, track):

@@ -89,10 +89,10 @@ class ManagerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "static SVG"):
                 draft.import_asset(artifact, artwork=True)
 
-    def test_hebrew_alignment_writes_separate_review_without_saving_proposals(self):
+    def test_hebrew_alignment_stages_proposals(self):
         draft = CatalogDraft()
         song = {"id": "song", "ref": "/songs/song.json", "offset": 0,
-                "original": {"url": "/songs/mix.mp3"}, "back": {"url": "/songs/back.mp3"}}
+                "original": {"url": "/songs/mix.mp3"}, "back": {"url": "/songs/back.mp3", "duration": 10}}
         write_json(Path("public/songs/song.json"), {"lines": []})
         cues = [[None, None, "שלום עולם"]]
         draft.cues["song"] = cues
@@ -103,7 +103,7 @@ class ManagerTests(unittest.TestCase):
               patch("scripts.align_ctc.HebrewLyricAligner") as aligner):
             aligner.return_value.propose.return_value = proposal
             self.assertEqual(draft.align_untimed(song), proposal)
-        self.assertEqual(draft.lyrics(song), cues)
+        self.assertEqual(draft.lyrics(song), [[1, 2, "שלום עולם"]])
         report = draft.folder / "reviews" / "song.ctc-gaps.json"
         self.assertEqual(json.loads(report.read_text(encoding="utf8")), proposal)
 
