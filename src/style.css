@@ -688,6 +688,7 @@ aside {
 
 /* Direction follows each word's first strong character, including mixed cues. */
 .lyric-word {
+  display: inline-block;
   background-image: linear-gradient(
     to right,
     var(--accent) var(--sung, 0%),
@@ -696,7 +697,7 @@ aside {
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.lyric-word:dir(rtl) {
+.lyric-word[dir="rtl"] {
   direction: rtl;
   background-image: linear-gradient(
     to left,

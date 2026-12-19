@@ -154,7 +154,11 @@ export function SyncedLyrics({
               return (
                 <bdi
                   className="lyric-word"
-                  dir="auto"
+                  dir={
+                    /^[^\p{L}]*[\p{Script=Hebrew}\p{Script=Arabic}]/u.test(part)
+                      ? "rtl"
+                      : "ltr"
+                  }
                   data-timing={estimated ? "estimated" : "aligned"}
                   title={estimated ? estimatedLabel : undefined}
                   key={i}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.3 — 2026-12-17
+
+- Fixed per-word karaoke highlighting direction for Hebrew and English lyrics.
+
 ## 1.5.2 — 2026-12-17
 
 - Verify each new release entry page before reloading and defer updates until gameplay and results are closed.

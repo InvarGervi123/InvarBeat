@@ -36,6 +36,10 @@ test("mixed lyric words follow pause, seeking and original-to-backing switches",
   await expect(dialog.locator(".lyrics h2")).toHaveText("שלום Hello!");
   await expect(hebrew).toHaveCSS("direction", "rtl");
   await expect(english).toHaveCSS("direction", "ltr");
+  await expect(hebrew).toHaveCSS("display", "inline-block");
+  await expect(english).toHaveCSS("display", "inline-block");
+  await expect(hebrew).toHaveCSS("background-image", /to left/);
+  await expect(english).toHaveCSS("background-image", /to right/);
   await expect(hebrew).toHaveAttribute("data-timing", "aligned");
   await expect(english).toHaveAttribute("data-timing", "estimated");
   await expect(english).toHaveCSS("text-decoration-style", "dashed");
