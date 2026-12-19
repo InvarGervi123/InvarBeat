@@ -1,1 +1,1 @@
-{"version":"1.5.4","releaseDate":"2026-12-19","changelog":["Fixed Hebrew lyric highlighting order while preserving mixed-language reading order."]}
+{"version":"1.5.5","releaseDate":"2026-12-19","changelog":["Fixed live pitch and scoring after seeking and practice loops."]}

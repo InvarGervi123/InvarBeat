@@ -118,3 +118,93 @@ test("full mix preserves stereo and scales simultaneous peaks without clipping",
   expect(pcm.getInt16(52, true)).toBe(-peak);
   expect(pcm.getInt16(54, true)).toBe(0);
 });
+
+test("exports skipped silence and the latest repeated voice on the backing timeline", async ({
+  page,
+}) => {
+  const song = JSON.parse(readFileSync("public/catalog.json", "utf8"))[6];
+  const rate = 48000;
+  const backing = new Float32Array(rate * 10).fill(0.1);
+  const wav = await encodeWave(new Float32Array(backing.length), rate, [
+    backing,
+    backing,
+  ]).arrayBuffer();
+  await page.route("**" + song.back.url, (route) => {
+    const bytes = Buffer.from(wav);
+    const range = route.request().headers().range;
+    if (!range)
+      return route.fulfill({
+        contentType: "audio/wav",
+        headers: { "Accept-Ranges": "bytes" },
+        body: bytes,
+      });
+    const start = Number(/bytes=(\d+)-/.exec(range)?.[1] ?? 0);
+    return route.fulfill({
+      status: 206,
+      contentType: "audio/wav",
+      headers: {
+        "Accept-Ranges": "bytes",
+        "Content-Range": `bytes ${start}-${bytes.length - 1}/${bytes.length}`,
+      },
+      body: bytes.subarray(start),
+    });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("ib.delay", "0");
+    localStorage.setItem("ib.he", "false");
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext();
+      await context.resume();
+      const tone = context.createOscillator();
+      const gain = context.createGain();
+      const output = context.createMediaStreamDestination();
+      tone.frequency.value = 440;
+      gain.gain.value = 0.1;
+      (window as any).testGain = gain;
+      tone.connect(gain).connect(output);
+      tone.start();
+      return output.stream;
+    };
+  });
+  await page.goto("/?song=" + song.id);
+  await page.getByText("Start karaoke", { exact: true }).click();
+  await page.getByText("Enable mic & sing", { exact: true }).click();
+  const audio = page.locator(".game audio");
+  const clock = () => audio.evaluate((el) => el.currentTime);
+  await expect.poll(clock).toBeGreaterThan(1.4);
+  const seek = page.getByRole("slider", { name: "Seek karaoke" });
+  await seek.focus();
+  await seek.press("ArrowRight");
+  await expect.poll(clock).toBeGreaterThan(6.8);
+  await seek.press("Home");
+  await page.evaluate(() => {
+    (window as any).testGain.gain.value = 0.4;
+  });
+  await expect.poll(clock).toBeGreaterThan(2.6);
+  await page.getByRole("button", { name: "Finish and save" }).click();
+  const download = async (name: string) => {
+    const link = page.getByRole("link", { name, exact: true });
+    await expect(link).toHaveAttribute("href", /^blob:/);
+    const pending = page.waitForEvent("download");
+    await link.click();
+    return readFileSync(await (await pending).path());
+  };
+  const voice = await download("Vocals Only");
+  const mix = await download("Full Mix");
+  const rms = (file: Buffer, start: number, end: number, channels: number) => {
+    let sum = 0;
+    const first = Math.round(start * rate),
+      last = Math.round(end * rate);
+    for (let i = first; i < last; i++) {
+      const sample = file.readInt16LE(44 + i * channels * 2) / 32767;
+      sum += sample * sample;
+    }
+    return Math.sqrt(sum / (last - first));
+  };
+  expect(voice.length).toBeGreaterThan(44 + rate * 6 * 2);
+  expect(rms(voice, 0.4, 1, 1)).toBeGreaterThan(0.2);
+  expect(rms(voice, 1.8, 2.3, 1)).toBeGreaterThan(0.2);
+  expect(rms(voice, 3.5, 4.5, 1)).toBeLessThan(0.005);
+  expect(rms(mix, 3.5, 4.5, 2)).toBeGreaterThan(0.04);
+  expect(rms(mix, 1.8, 2.3, 2)).toBeGreaterThan(rms(mix, 3.5, 4.5, 2) * 2);
+});

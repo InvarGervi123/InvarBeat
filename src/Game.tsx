@@ -258,8 +258,7 @@ export function Game({
           (state.revision === 0 ||
             a.currentTime >=
               state.origin * 0.04 +
-                latency +
-                input.current!.windowCenterDelay * 2)
+                (latency + input.current!.windowCenterDelay * 2) / 1000)
         ) {
           if (i < last) {
             nextScoreUpdate = 0;

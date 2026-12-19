@@ -114,3 +114,90 @@ for (const mobile of [false, true]) {
     });
   });
 }
+
+for (const delay of [0, 80]) {
+  test(`pitch and scoring resume after seeks and loops at ${delay} ms`, async ({
+    page,
+  }) => {
+    const [song] = JSON.parse(readFileSync("public/catalog.json", "utf8"));
+    await page.route("**" + song.ref, (route) =>
+      route.fulfill({
+        json: {
+          pitch: Array(8000).fill(69),
+          lines: [[0, 300, "test"]],
+          offset: song.offset,
+        },
+      }),
+    );
+    await page.addInitScript((latency) => {
+      localStorage.setItem("ib.delay", String(latency));
+      localStorage.setItem("ib.he", "false");
+      navigator.mediaDevices.getUserMedia = async () => {
+        const context = new AudioContext();
+        await context.resume();
+        const tone = context.createOscillator();
+        const gain = context.createGain();
+        const output = context.createMediaStreamDestination();
+        tone.frequency.value = 440;
+        gain.gain.value = 0.2;
+        tone.connect(gain).connect(output);
+        tone.start();
+        return output.stream;
+      };
+    }, delay);
+    await page.goto("/?song=" + song.id);
+    await page.getByText("Start karaoke", { exact: true }).click();
+    await page.getByText("Enable mic & sing", { exact: true }).click();
+    await page.getByText("Audio diagnostics", { exact: true }).click();
+    const audio = page.locator(".game audio");
+    const seek = page.getByRole("slider", { name: "Seek karaoke" });
+    const check = async () => {
+      await expect(page.locator(".audio-diagnostics dd").nth(1)).toContainText(
+        "440",
+        { timeout: 4000 },
+      );
+      await expect(page.locator(".score-strip dd").nth(1)).toContainText("%", {
+        timeout: 4000,
+      });
+      await expect
+        .poll(
+          () =>
+            page
+              .locator(".game canvas")
+              .evaluate((canvas: HTMLCanvasElement) => {
+                const pixels = canvas
+                  .getContext("2d")!
+                  .getImageData(0, 108, 300, 17).data;
+                let white = 0;
+                for (let i = 0; i < pixels.length; i += 4)
+                  if (
+                    pixels[i] > 240 &&
+                    pixels[i + 1] > 240 &&
+                    pixels[i + 2] > 240 &&
+                    pixels[i + 3] > 200
+                  )
+                    white++;
+                return white;
+              }),
+          { timeout: 4000 },
+        )
+        .toBeGreaterThan(5);
+    };
+    await check();
+    await seek.focus();
+    await seek.press("ArrowRight");
+    await check();
+    await seek.press("ArrowLeft");
+    await check();
+    await page.getByRole("button", { name: "Set A" }).click();
+    const a = await audio.evaluate((el) => el.currentTime);
+    await expect
+      .poll(() => audio.evaluate((el) => el.currentTime))
+      .toBeGreaterThan(a + 1.2);
+    await page.getByRole("button", { name: "Set B" }).click();
+    await expect
+      .poll(() => audio.evaluate((el) => el.currentTime))
+      .toBeLessThan(a + 0.7);
+    await check();
+  });
+}

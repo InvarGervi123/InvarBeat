@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.5 — 2026-12-19
+
+- Fixed live pitch feedback and scoring after seeks and practice loops.
+
 ## 1.5.4 — 2026-12-19
 
 - Fixed Hebrew karaoke word highlighting order and preserved mixed-language reading order.

@@ -42,3 +42,7 @@ Render served 1.5.1 at investigation time. Its live HTML and version responses h
 ## 1.5.4 lyric direction update
 
 Lyric lines resolve their direction from the original text while each word remains isolated for bidirectional layout and its own highlight sweep. Browser regression coverage checks Hebrew, English and mixed-line positions and timed progression. Lyric alignment data is unchanged.
+
+## 1.5.5 seek sampling update
+
+The post-seek analyser settling gate converts latency and window delay from milliseconds to seconds. Browser tests cover both latency settings, forward and backward seeks, loops, and skipped and repeated recording exports.
