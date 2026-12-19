@@ -50,3 +50,23 @@ The post-seek analyser settling gate converts latency and window delay from mill
 ## 1.5.6 pitch display update
 
 The live trace shows accepted microphone pitch without reference-dependent octave folding. A fixed padded scale covers the accepted 70–1100 Hz range; scoring remains octave-tolerant. Browser checks cover a constant tone across guide changes and low and high vocal pitches.
+
+## Unpublished second album import
+
+The archive ינוור ביט שירים.zip (SHA-256 `2b29cceae8615ec424e1c9e9594fc70b39cc81c8c1c947028bf3667baa39d2c2`) supplied 12 original and instrumental pairs. Source MP3 bytes are preserved; no lyrics were supplied or generated. Eleven pairs passed the existing three-window alignment and pitch review and have references. הג'ינגל של מזיק remains listen-only: its third alignment window disagrees with the first two. Pitch estimates and alignment still require listening review. These changes are local and have not been published.
+
+The first three tracks are credited to ים שמאל and the other nine to הלווה בוס (InvarIron). The supplied lyrics are preserved in `corrections/invarbeat-new-lyrics.json` and staged in Album Manager. הג'ינגל של מזיק still needs a verified audio-pair offset. Do not publish until timing and review are complete.
+
+An offline Album Manager alignment pass stages conservative line proposals and word proposals for review. Unmatched lines stay untimed. For הג'ינגל של מזיק, nine three-second windows at 0–24 seconds found a 1,557-sample lag through 21 seconds but zero lag in the last window; a single global offset is not verified. No independent timing-accuracy benchmark has been established for these new recordings.
+
+The Hebrew CTC follow-up saved review reports for all 12 songs in `.cache/album-manager/reviews`. It proposed 119 of 329 lines and 378 of 1,574 lexical word slots on the backing clock. הג'ינגל של מזיק has five line proposals and 13 word proposals on the original clock only. In the older Hebrew control it reached five of seven independent phrase-onset labels with 34 ms mean absolute error. The new album still lacks independent timing labels. The supplied lyric file and its staged text, the source ZIP, and all 24 MP3s were verified unchanged. The reports are private and leave draft and public lyric timings intact. [Pilot methods and results](docs/audio/alignment.md#unpublished-hebrew-lyric-pilot)
+
+An anchor-bounded CTC replay reused the initial reports and cached acoustic posteriors. It raised coverage to 121 lines and 386 word proposals on timed lines. It also recorded 34 partial word proposals on untimed lines and 71 separate display estimates. Existing proposals, the draft and public data were preserved, and the results remain local. [Gap recovery and controls](docs/audio/alignment.md#constrained-gap-recovery)
+
+A separate cache-only whole-song dynamic programming pilot tested two recordings. The joint path generated more estimates on the multi-speaker track, while the estimates corroborated by both audio views had lower coverage than the current method on both recordings. The batch was limited to the pilot and Album Manager continues to use the current method. [Whole-song pilot results](docs/audio/alignment.md#whole-song-dynamic-programming-pilot)
+
+Album Manager now opens Lyrics Sync for manual original-clock cueing and proposal review. Confirmed line windows queue local word alignment, with display estimates stored separately. The browser saves progress and undo history between sessions. Applying confirmed timings is an explicit local draft operation against the verified backing clock. All 12 new-album songs opened with their supplied lyrics and 135 existing proposals visible across the workspaces.
+
+## v1.6.0 release preparation
+
+The SVG cover is staged in the new album draft. The jingle is designated listen-only, and its lyrics can remain in private sync progress. A disposable v1.6.0 rehearsal verified browser cueing and resume, application on the backing clock, catalog validation, a production build, and a single release commit pushed to a local bare Git repository. It preserved all 23 tracks and artist credits. The real release awaits the maintainer’s synchronization review and approval.

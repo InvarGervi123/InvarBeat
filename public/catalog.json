@@ -207,5 +207,231 @@
     "offset": 22.2714375,
     "ref": "/songs/511c0693297d.json",
     "albumId": "yam-i-am-unfiltered"
+  },
+  {
+    "id": "437ca5da128044b6",
+    "title": "אור הזרקור המזרחי",
+    "artist": "ים שמאל",
+    "albumId": "invarbeat-songs",
+    "art": 0,
+    "back": {
+      "name": "אור הזרקור המזרחי קריוקי.MP3",
+      "url": "/songs/a77d469bfea4749c.mp3",
+      "duration": 171.598
+    },
+    "original": {
+      "name": "אור הזרקור המזרחי.MP3",
+      "url": "/songs/731c0087089dde98.mp3",
+      "duration": 171.677
+    },
+    "offset": 0.024,
+    "ref": "/songs/437ca5da128044b6.json"
+  },
+  {
+    "id": "be7bf4595dc24474",
+    "title": "אמילי גרסא מקוצרת",
+    "artist": "ים שמאל",
+    "albumId": "invarbeat-songs",
+    "art": 0,
+    "back": {
+      "name": "אמילי גרסא מקוצרת קריוקי.MP3",
+      "url": "/songs/416c846559afc226.mp3",
+      "duration": 62.093
+    },
+    "original": {
+      "name": "אמילי גרסא מקוצרת.MP3",
+      "url": "/songs/5cc6fc98543457f2.mp3",
+      "duration": 61.832
+    },
+    "offset": 0.0176875,
+    "ref": "/songs/be7bf4595dc24474.json"
+  },
+  {
+    "id": "f1735488118d4b1d",
+    "title": "ארס מזרחי",
+    "artist": "ים שמאל",
+    "albumId": "invarbeat-songs",
+    "art": 0,
+    "back": {
+      "name": "ארס מזרחי קריוקי.MP3",
+      "url": "/songs/8e18e2ce7e2ae7d3.mp3",
+      "duration": 127.086
+    },
+    "original": {
+      "name": "ארס מזרחי.MP3",
+      "url": "/songs/c8fa2c8bfc994fcb.mp3",
+      "duration": 127.66
+    },
+    "offset": -0.1386875,
+    "ref": "/songs/f1735488118d4b1d.json"
+  },
+  {
+    "id": "3fdfe1905e154f7e",
+    "title": "בולבולנד",
+    "artist": "הלווה בוס (InvarIron)",
+    "albumId": "invarbeat-songs",
+    "art": 0,
+    "back": {
+      "name": "בולבולנד קריוקי.MP3",
+      "url": "/songs/084ab1b72941cc28.mp3",
+      "duration": 43.468
+    },
+    "original": {
+      "name": "בולבולנד.MP3",
+      "url": "/songs/521db4c0b3c25c02.mp3",
+      "duration": 43.572
+    },
+    "offset": 0.0613125,
+    "ref": "/songs/3fdfe1905e154f7e.json"
+  },
+  {
+    "id": "3c9957f6f9b74824",
+    "title": "הג'ינגל של מזיק",
+    "artist": "הלווה בוס (InvarIron)",
+    "albumId": "invarbeat-songs",
+    "art": 0,
+    "back": {
+      "name": "הג'ינגל של מזיק קריוקי.MP3",
+      "url": "/songs/db9c0f5cd81d76d6.mp3",
+      "duration": 29.936
+    },
+    "original": {
+      "name": "הג'ינגל של מזיק.MP3",
+      "url": "/songs/a06a1c7932331cb7.mp3",
+      "duration": 29.936
+    }
+  },
+  {
+    "id": "8ff941e900c3450d",
+    "title": "הו מילי",
+    "artist": "הלווה בוס (InvarIron)",
+    "albumId": "invarbeat-songs",
+    "art": 0,
+    "back": {
+      "name": "הו מילי קריוקי.MP3",
+      "url": "/songs/92bbe0f62202bf22.mp3",
+      "duration": 62.511
+    },
+    "original": {
+      "name": "הו מילי.MP3",
+      "url": "/songs/0ce0909d96568b50.mp3",
+      "duration": 62.746
+    },
+    "offset": 0.23325,
+    "ref": "/songs/8ff941e900c3450d.json"
+  },
+  {
+    "id": "dcf049413977498d",
+    "title": "לא מתגייסת",
+    "artist": "הלווה בוס (InvarIron)",
+    "albumId": "invarbeat-songs",
+    "art": 0,
+    "back": {
+      "name": "לא מתגייסת קריוקי.mp3",
+      "url": "/songs/e424844ae0c5ce4c.mp3",
+      "duration": 94.366
+    },
+    "original": {
+      "name": "לא מתגייסת.MP3",
+      "url": "/songs/e33b3ebd6ff05bb1.mp3",
+      "duration": 100.676
+    },
+    "offset": 4.7853125,
+    "ref": "/songs/dcf049413977498d.json"
+  },
+  {
+    "id": "554dddc7709b4300",
+    "title": "מוקסי שמן",
+    "artist": "הלווה בוס (InvarIron)",
+    "albumId": "invarbeat-songs",
+    "art": 0,
+    "back": {
+      "name": "מוקסי שמן קריוקי.MP3",
+      "url": "/songs/cbe59ec8e0a898d8.mp3",
+      "duration": 284.238
+    },
+    "original": {
+      "name": "מוקסי שמן.MP3",
+      "url": "/songs/e64e32cf039af248.mp3",
+      "duration": 284.343
+    },
+    "offset": 0.0250625,
+    "ref": "/songs/554dddc7709b4300.json"
+  },
+  {
+    "id": "e3c59732c04346a3",
+    "title": "ניגוב המאדאפאקינג זהב",
+    "artist": "הלווה בוס (InvarIron)",
+    "albumId": "invarbeat-songs",
+    "art": 0,
+    "back": {
+      "name": "ניגוב המאדאפאקינג זהב קריוקי.MP3",
+      "url": "/songs/b95d10f498cdc37c.mp3",
+      "duration": 285.91
+    },
+    "original": {
+      "name": "ניגוב המאדאפאקינג זהב.MP3",
+      "url": "/songs/aacb6f57c443e326.mp3",
+      "duration": 286.015
+    },
+    "offset": 0.0613125,
+    "ref": "/songs/e3c59732c04346a3.json"
+  },
+  {
+    "id": "c7132503e774433a",
+    "title": "שונא בנות יידיש קויבער",
+    "artist": "הלווה בוס (InvarIron)",
+    "albumId": "invarbeat-songs",
+    "art": 0,
+    "back": {
+      "name": "שונא בנות יידיש קויבער קריוקי.MP3",
+      "url": "/songs/1b42feff006f8636.mp3",
+      "duration": 65.593
+    },
+    "original": {
+      "name": "שונא בנות יידיש קויבער.MP3",
+      "url": "/songs/025dd1164c67adcd.mp3",
+      "duration": 65.959
+    },
+    "offset": 0.29175,
+    "ref": "/songs/c7132503e774433a.json"
+  },
+  {
+    "id": "250beede40a94493",
+    "title": "שיר למורה",
+    "artist": "הלווה בוס (InvarIron)",
+    "albumId": "invarbeat-songs",
+    "art": 0,
+    "back": {
+      "name": "שיר למורה קריוקי.MP3",
+      "url": "/songs/758a638acb62a655.mp3",
+      "duration": 34.978
+    },
+    "original": {
+      "name": "שיר למורה.MP3",
+      "url": "/songs/d8693c3f1d3ebe9c.mp3",
+      "duration": 34.717
+    },
+    "offset": 6.25e-05,
+    "ref": "/songs/250beede40a94493.json"
+  },
+  {
+    "id": "ed467e6ba9374f79",
+    "title": "תפרחי לך",
+    "artist": "הלווה בוס (InvarIron)",
+    "albumId": "invarbeat-songs",
+    "art": 0,
+    "back": {
+      "name": "תפרחי לך קריוקי.MP3",
+      "url": "/songs/fcb4c4402205e4aa.mp3",
+      "duration": 125.91
+    },
+    "original": {
+      "name": "תפרחי לך.MP3",
+      "url": "/songs/0c1d4a379c09edca.mp3",
+      "duration": 123.611
+    },
+    "offset": -2.2970625,
+    "ref": "/songs/ed467e6ba9374f79.json"
   }
 ]

@@ -73,3 +73,21 @@ class AlbumTests(unittest.TestCase):
                 self.assertEqual(ref["lines"], corrected)
                 self.assertEqual([text for _, _, text in corrected], expected[song["title"].casefold()])
                 self.assertTrue(all(a[1] <= b[0] for a, b in zip(corrected, corrected[1:])))
+
+    def test_second_album_import(self):
+        """Keep all imported pairs, empty unsupplied lyrics and the rejected alignment."""
+        songs = json.loads(Path("public/catalog.json").read_text(encoding="utf8"))
+        songs = [song for song in songs if song.get("albumId") == "invarbeat-songs"]
+        self.assertEqual(len(songs), 12)
+        first = {"אור הזרקור המזרחי", "אמילי גרסא מקוצרת", "ארס מזרחי"}
+        self.assertTrue(first <= {song["title"] for song in songs})
+        for song in songs:
+            self.assertEqual(song["artist"], "ים שמאל" if song["title"] in first else "הלווה בוס (InvarIron)")
+        self.assertEqual(sum(bool(song.get("ref")) for song in songs), 11)
+        self.assertTrue(all(song.get("original") and song.get("back") for song in songs))
+        self.assertEqual([s["title"] for s in songs if not s.get("ref")], ["הג'ינגל של מזיק"])
+        for song in songs:
+            if song.get("ref"):
+                ref = json.loads(Path("public" + song["ref"]).read_text(encoding="utf8"))
+                self.assertEqual(ref["lines"], [])
+                self.assertGreaterEqual(sum(bool(note) for note in ref["pitch"]), 25)

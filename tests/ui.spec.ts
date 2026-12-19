@@ -25,7 +25,7 @@ test("responsive library, RTL, aliases, streams and downloads", async ({
   await page
     .getByRole("button", { name: "Music Library", exact: true })
     .click();
-  await expect(page.locator(".card")).toHaveCount(11);
+  await expect(page.locator(".card")).toHaveCount(23);
   await page.getByRole("searchbox").fill("toxic");
   await page.locator(".card").click();
   await expect(page.locator("dialog h2")).toHaveText("INVAR");
@@ -94,7 +94,7 @@ test("denied microphone is recoverable", async ({ page }) => {
   await page.getByText("Enable mic & sing").click();
   await expect(page.getByText(/Allow microphone/)).toBeVisible();
   await page.getByText("Exit").click();
-  await expect(page.locator(".card")).toHaveCount(11);
+  await expect(page.locator(".card")).toHaveCount(23);
 });
 
 test("update waits for play to end and uses the verified release HTML", async ({

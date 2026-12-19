@@ -129,7 +129,7 @@ test("library displays separate album and artist credits and supports singles", 
   await expect(
     library.getByRole("heading", { name: "Second album", exact: true }),
   ).toBeVisible();
-  await expect(library.locator(".song-row")).toHaveCount(12);
+  await expect(library.locator(".song-row")).toHaveCount(fixture.length);
   await page.getByLabel("Album", { exact: true }).selectOption("fixture-album");
   await expect(library.locator(".song-row")).toHaveCount(1);
   await expect(library.locator(".song-row")).toContainText(fixture[1].artist);

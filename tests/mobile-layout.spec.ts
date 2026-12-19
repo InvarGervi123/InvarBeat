@@ -55,7 +55,7 @@ test("mobile navigation reserves safe area and keeps home and long pages reachab
     await nav
       .getByRole("button", { name: "Music Library", exact: true })
       .click();
-    await expect(page.locator(".song-list .song-row")).toHaveCount(11);
+    await expect(page.locator(".song-list .song-row")).toHaveCount(23);
     layout = await bounds();
     expect(layout.horizontalOverflow).toBe(false);
     expect(layout.scrollHeight).toBeGreaterThan(layout.scrollViewport);
