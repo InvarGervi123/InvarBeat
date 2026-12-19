@@ -38,3 +38,7 @@ Album metadata is separate from track attribution. The Local Album Manager stage
 ## 1.5.2 PWA update
 
 Render served 1.5.1 at investigation time. Its live HTML and version responses had an edge TTL of 300 seconds despite the repository's stricter header rules. The new updater checks a release-specific HTML path before navigation. A same-origin test with historical 1.5.0 and 1.5.1 builds and an active worker confirmed that settings and history survive, and that both recordings remain available on the results screen before the update. The next transition to 1.5.2 also passed.
+
+## 1.5.4 lyric direction update
+
+Lyric lines resolve their direction from the original text while each word remains isolated for bidirectional layout and its own highlight sweep. Browser regression coverage checks Hebrew, English and mixed-line positions and timed progression. Lyric alignment data is unchanged.

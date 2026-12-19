@@ -86,3 +86,32 @@ test("mixed lyric words follow pause, seeking and original-to-backing switches",
   });
   await expect.poll(percent).toBeCloseTo(50, 0);
 });
+
+
+test("highlight progression follows the visual reading order", async ({ page }) => {
+  const catalog = JSON.parse(readFileSync("public/catalog.json", "utf8"));
+  const song = catalog.find((item: { id: string }) => item.id === "cc7d6a60dd98");
+  await page.route("**" + song.ref, (route) => route.fulfill({ json: {
+    lines: [[2, 5, "שלום עולם עכשיו"], [6, 9, "Hello bright world"], [10, 13, "שלום Hello עולם"]],
+    words: { 0: [[0, 2, 3], [1, 3, 4], [2, 4, 5]], 1: [[0, 6, 7], [1, 7, 8], [2, 8, 9]], 2: [[0, 10, 11], [1, 11, 12], [2, 12, 13]] },
+    offset: song.offset,
+  } }));
+  await page.goto("/?song=" + song.id);
+  const dialog = page.locator("dialog");
+  const player = dialog.locator('audio[data-active="true"]');
+  await dialog.getByRole("button", { name: "Play", exact: true }).click();
+  await dialog.getByRole("button", { name: "Pause", exact: true }).click();
+  const state = () => dialog.locator(".lyrics h2 .lyric-word").evaluateAll((words) => words.map((word) => ({
+    x: word.getBoundingClientRect().x,
+    progress: parseFloat((word as HTMLElement).style.getPropertyValue("--sung")),
+  })));
+  for (const [start, rtl] of [[2, true], [6, false], [10, true]] as const) {
+    for (const [step, expected] of [[0.5, [50, 0, 0]], [1.5, [100, 50, 0]], [2.5, [100, 100, 50]]] as const) {
+      await player.evaluate((audio, seconds) => { audio.currentTime = seconds; }, start + step + song.offset);
+      await expect.poll(async () => (await state()).map((word) => Math.round(word.progress))).toEqual(expected);
+      const words = await state();
+      expect(rtl ? words[0].x > words[1].x : words[0].x < words[1].x).toBe(true);
+      expect(rtl ? words[1].x > words[2].x : words[1].x < words[2].x).toBe(true);
+    }
+  }
+});

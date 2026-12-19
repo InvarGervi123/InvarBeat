@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.4 — 2026-12-19
+
+- Fixed Hebrew karaoke word highlighting order and preserved mixed-language reading order.
+
 ## 1.5.3 — 2026-12-17
 
 - Fixed per-word karaoke highlighting direction for Hebrew and English lyrics.

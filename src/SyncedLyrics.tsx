@@ -152,9 +152,9 @@ export function SyncedLyrics({
               const { timing, estimated } = rows[row].words[index++];
               const key = row + ":" + timing[0];
               return (
-                <bdi
+                <span
                   className="lyric-word"
-                  dir={
+                  data-direction={
                     /^[^\p{L}]*[\p{Script=Hebrew}\p{Script=Arabic}]/u.test(part)
                       ? "rtl"
                       : "ltr"
@@ -176,7 +176,7 @@ export function SyncedLyrics({
                   }}
                 >
                   {part}
-                </bdi>
+                </span>
               );
             })}
           </h2>
