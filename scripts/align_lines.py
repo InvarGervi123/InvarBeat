@@ -16,11 +16,24 @@ def clean(token):
 
 
 def indexed_words(text):
-    """Return sung words with their original whitespace-slot indices."""
-    speaker = re.match(r'^\s*[^\s:]{1,30}:\s*', text)
-    start = speaker.end() if speaker else 0
-    return [(i, word) for i, match in enumerate(re.finditer(r"\S+", text))
-            if (word := text[max(start, match.start()):match.end()]) and clean(word)]
+    """Return normalized sung tokens mapped to unchanged display-word indices.
+
+    Speaker labels at the start of a line or parenthetical turn and explicit
+    non-vocal directions are excluded. Parentheses alone do not imply silence:
+    backing vocals and repeated sung words remain alignment input.
+    """
+    masked = list(text)
+    patterns = (
+        r'(?:^|(?<=\())\s*[\w\u0590-\u05ff]+(?:\s+[\w\u0590-\u05ff]+){0,2}:\s*',
+        r'\[(?:instrumental|music|solo|pause|break|אינסטרומנטלי|מוזיקה|סולו|הפסקה)\]',
+        r'\((?:instrumental|music|solo|pause|break|אינסטרומנטלי|מוזיקה|סולו|הפסקה)\)',
+    )
+    for pattern in patterns:
+        for match in re.finditer(pattern, text, re.IGNORECASE):
+            masked[match.start():match.end()] = ' ' * (match.end() - match.start())
+    normalized = ''.join(masked)
+    return [(i, word) for i, match in enumerate(re.finditer(r'\S+', text))
+            if (word := clean(normalized[match.start():match.end()]))]
 
 
 def lexical_tokens(text):

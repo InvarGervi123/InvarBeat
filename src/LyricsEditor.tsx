@@ -17,13 +17,17 @@ export function LyricsEditor({
 }) {
   const key = "lyrics." + song.id;
   const [rows, setRows] = useState<Reference["lines"]>();
+  const [inactive, setInactive] = useState<string[]>([]);
   const [message, status] = useState("");
   useEffect(() => {
     let mounted = true;
     fetch(song.ref!, { cache: "no-cache" })
       .then((response) => response.json())
       .then((reference: Reference) => {
-        if (mounted) setRows(read(key, reference.lines));
+        if (mounted) {
+          setRows(read(key, reference.lines));
+          setInactive((reference.vocalOnly ?? []).map(i => JSON.stringify(reference.lines[i])));
+        }
       })
       .catch(() => {
         if (mounted)
@@ -52,7 +56,7 @@ export function LyricsEditor({
       .map(([start, end, text]): Reference["lines"][number] => [
         start,
         end,
-        text.trim(),
+        text,
       ])
       .sort((a, b) => a[0] - b[0]);
     if (
@@ -61,9 +65,10 @@ export function LyricsEditor({
           !Number.isFinite(start) ||
           !Number.isFinite(end) ||
           start < 0 ||
-          start >= end ||
+          start > end ||
+          (start === end && !inactive.includes(JSON.stringify([start, end, text]))) ||
           end > song.back!.duration ||
-          !text ||
+          !text.trim() ||
           (i > 0 && start < lines[i - 1][1]),
       )
     ) {

@@ -74,3 +74,9 @@ The SVG cover is staged in the new album draft. The jingle is designated listen-
 ## v1.6.0 release
 
 The new album has automatic approximate line and word timings for its 11 playable tracks. The jingle remains listen-only. Timing accuracy has not been independently measured.
+
+## v1.6.1 automatic synchronization
+
+The working tree and local Album Manager draft contain new timings for the 11 playable second-album tracks. The jingle remains listen-only. Supplied lyric strings, audio, offsets, pitch data and original-album references are unchanged. The manager's bilingual full-song action infers timing locally from a verified pair and untimed text. Only explicitly timed words animate on automatic rows.
+
+Across 115 sampled entrances, mean absolute error fell from 2,184.5 to 46.9 ms. Across 32 reviewed instrumental windows the player swept for 0 of 243.33 seconds. The audit also covers English, repeated refrains and overlapping voices. These are development samples with finite marking uncertainty. See [results and reproduction](docs/audio/alignment.md#automatic-full-song-alignment). Released as v1.6.1.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1 — 2026-12-23
+
+- Improve automatic lyric synchronization for the new album.
+
 ## 1.6.0 — 2026-12-19
 
 - Add a new album with automatically estimated lyric timing.

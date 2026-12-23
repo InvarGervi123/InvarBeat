@@ -41,6 +41,10 @@ export interface Reference {
   words?: Record<number, WordTiming[]>;
   /** Display-only estimates for tokens without published anchors. */
   estimatedWords?: Record<number, WordTiming[]>;
+  /** Closed timing rows. Unmatched slots are text only, never interpolated. */
+  vocalOnly?: number[];
+  /** Unclipped word spans for original-only edges, on the shifted clock. */
+  previewWords?: Record<number, WordTiming[]>;
   offset: number;
 }
 /** Percentages are stored independently so a record can be shared again offline. */

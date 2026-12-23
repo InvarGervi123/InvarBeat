@@ -104,12 +104,13 @@ def parse_cues(text):
     return rows
 
 
-def validate_cues(rows, seconds):
+def validate_cues(rows, seconds, vocal_only=()):
     """A cue uses the backing clock. Require increasing, non-overlapping times."""
     previous = 0
     for index, (start, end, text) in enumerate(rows, 1):
         if (start is None or end is None or not math.isfinite(start) or not math.isfinite(end)
-                or not previous <= start < end <= seconds or not text.strip()):
+                or not previous <= start <= end <= seconds or not text.strip()
+                or (start == end and index - 1 not in vocal_only)):
             raise ValueError(f"Cue {index} needs text and non-overlapping start/end seconds within the backing track.")
         previous = end
 
@@ -142,6 +143,17 @@ def validate_words(words, cues, duration):
                             or not previous[0] < anchor[0] < end or not previous[1] < anchor[1] < 1):
                         raise ValueError(f"Invalid phoneme anchor in cue {cue}.")
                     previous = anchor
+
+
+def validate_estimates(metadata, cues, words, duration):
+    """Allow overlapping singers, but only one backing interval per display slot."""
+    for cue, row in metadata.get("estimatedWords", {}).items():
+        occupied = {w[0] for w in words.get(cue, [])}
+        for span in row:
+            validate_words({cue: [span]}, cues, duration)
+            if span[0] in occupied:
+                raise ValueError(f"Duplicate word timing in cue {cue}. / תזמון מילה כפול בשורה {cue}.")
+            occupied.add(span[0])
 
 
 def git(*args):
@@ -234,15 +246,63 @@ class CatalogDraft:
         }
         return {str(i): published[tuple(cue)] for i, cue in enumerate(cues) if tuple(cue) in published}
 
+    def timing_metadata(self, song, cues, words):
+        """Carry closed rows and edge timings only across exact cue matches."""
+        source = self.word_drafts.get(song["id"])
+        if source is None:
+            path = self.path(song["ref"]) if song.get("ref") else None
+            source = load_json(path) if path and path.is_file() else {}
+        indices = {tuple(source["lines"][i]): str(i) for i in source.get("vocalOnly", [])}
+        extra = {}
+        for i, cue in enumerate(cues):
+            key = indices.get(tuple(cue))
+            if key is None:
+                continue
+            extra.setdefault("vocalOnly", []).append(i)
+            fixed = {entry[0] for entry in words.get(str(i), [])}
+            for field in ("estimatedWords", "previewWords"):
+                spans = [span for span in source.get(field, {}).get(key, [])
+                         if field == "previewWords" or span[0] not in fixed]
+                if spans:
+                    extra.setdefault(field, {})[str(i)] = deepcopy(spans)
+        return extra
+
+    def auto_sync(self, song):
+        """Replace timings in the saved draft using only text and verified audio."""
+        from .auto_lyrics import AutomaticLyrics
+        from .lyric_sync import sync_source
+        if not song.get("ref") or not song.get("back") or not song.get("original") or song.get("listenOnly"):
+            raise ValueError("Generate a verified pair first. / יש לאמת את זוג ההקלטות תחילה.")
+        ref = load_json(self.path(song["ref"]))
+        if not verified(ref["checks"]) or song.get("offset") != ref["offset"]:
+            raise ValueError("Verify audio alignment. / יש לאמת את סנכרון ההקלטות.")
+        if not hasattr(self, "automatic"):
+            self.automatic = AutomaticLyrics()
+        current, source = self.lyrics(song), sync_source(song)
+        duration = song["back"]["duration"]
+        lines = [row[2] for row in current]
+        result = self.automatic.align(self.path(source["original"]), self.path(source["back"]),
+                                      source["offset"], duration, lines)
+        if (current != self.lyrics(song) or source != sync_source(song)
+                or lines != [row[2] for row in result["lines"]]):
+            raise ValueError("Song changed during alignment. / השיר השתנה במהלך הסנכרון.")
+        validate_cues(result["lines"], duration, result["vocalOnly"])
+        validate_words(result["words"], result["lines"], duration)
+        validate_estimates(result, result["lines"], result["words"], duration)
+        self.cues[song["id"]] = result["lines"]
+        self.word_drafts[song["id"]] = deepcopy(result)
+        self.persist()
+        return result
+
     def save_word_timings(self, song, words):
         """Save estimated or reviewed word timings for the current draft cues."""
         if not song.get("ref") or not song.get("back"):
             raise ValueError("Generate the audio reference first.")
         cues = self.lyrics(song)
-        validate_cues(cues, song["back"]["duration"])
+        validate_cues(cues, song["back"]["duration"], self.timing_metadata(song, cues, {}).get("vocalOnly", []))
         validate_words(words, cues, song["back"]["duration"])
         self.cues[song["id"]] = cues
-        self.word_drafts[song["id"]] = {"lines": cues, "words": words}
+        self.word_drafts[song["id"]] = {"lines": deepcopy(cues), "words": words, **self.timing_metadata(song, cues, words)}
         self.persist()
 
     def align_words(self, song):
@@ -251,7 +311,7 @@ class CatalogDraft:
         cues = self.lyrics(song)
         if not cues or not song.get("ref"):
             raise ValueError("Save timed line cues and generate the audio reference first.")
-        validate_cues(cues, song["back"]["duration"])
+        validate_cues(cues, song["back"]["duration"], self.timing_metadata(song, cues, {}).get("vocalOnly", []))
         if not hasattr(self, "aligner"):
             self.aligner = WordAligner(os.environ.get("INVARBEAT_ALIGN_DEVICE", "cpu"))
         existing = self.word_timings(song)
@@ -264,8 +324,7 @@ class CatalogDraft:
         return sum(map(len, words.values()))
 
     def apply_automatic_lyrics(self, song, proposal):
-        """Stage proposed anchors and proportional estimates on the backing clock."""
-        from .lyric_estimates import syllable_weight
+        """Merge legacy proposals without inventing timestamps in unmatched gaps."""
         if not song.get("ref") or not song.get("back") or song.get("listenOnly"):
             raise ValueError("A verified playable audio pair is required.")
         current = self.lyrics(song)
@@ -281,20 +340,7 @@ class CatalogDraft:
                 following = min((r[0] for r in current[i + 1:] if r[0] is not None), default=duration)
                 if prior <= a < b <= following:
                     row[:2] = [a, b]
-        fixed = [-1] + [i for i, row in enumerate(rows) if row[0] is not None] + [len(rows)]
-        for left, right in zip(fixed, fixed[1:]):
-            start = rows[left][1] if left >= 0 else 0.0
-            end = rows[right][0] if right < len(rows) else duration
-            if end <= start and right > left + 1:
-                raise ValueError("No room between existing lyric anchors.")
-            weights = [sum(syllable_weight(w) for w in rows[i][2].split()) for i in range(left + 1, right)]
-            total = sum(weights)
-            cursor = start
-            for i, weight in zip(range(left + 1, right), weights):
-                stop = end if i == right - 1 else cursor + (end - start) * weight / total
-                rows[i][:2] = [cursor, stop]
-                cursor = stop
-        validate_cues(rows, duration)
+        validate_cues([r for r in rows if r[0] is not None and r[1] is not None and r[0] != r[1]], duration)
         existing = self.word_timings(song)
         words = {k: deepcopy(v) for k, v in proposal.get("words", {}).items()
                  if rows[int(k)] == proposed[int(k)]}
@@ -304,7 +350,7 @@ class CatalogDraft:
         words.update(existing)
         validate_words(words, rows, duration)
         self.cues[song["id"]] = rows
-        self.word_drafts[song["id"]] = {"lines": rows, "words": words}
+        self.word_drafts[song["id"]] = {"lines": deepcopy(rows), "words": words, **self.timing_metadata(song, rows, words)}
         self.persist()
         return rows
 
@@ -374,6 +420,9 @@ class CatalogDraft:
     def complete_words(self, song, reference):
         """Attach fresh display estimates wherever edited or newly imported cues have gaps."""
         if song.get("ref"):
+            for key in ("vocalOnly", "estimatedWords", "previewWords"):
+                reference.pop(key, None)
+            reference.update(self.timing_metadata(song, reference["lines"], reference.get("words", {})))
             add_word_estimates(
                 reference, self.path(song["original"]["url"]), self.path(song["back"]["url"]),
                 song["back"]["duration"],
@@ -435,11 +484,14 @@ class CatalogDraft:
                         or ref["offset"] != song.get("offset")
                         or abs(len(ref["pitch"]) * .04 - back) > .05):
                     raise ValueError(f"Invalid karaoke reference for {title}. Generate it again.")
+                words = self.word_timings(song)
+                metadata = self.timing_metadata(song, cues, words)
                 try:
-                    validate_cues(cues, back)
+                    validate_cues(cues, back, metadata.get("vocalOnly", []))
+                    validate_words(words, cues, back)
+                    validate_estimates(metadata, cues, words, back)
                 except ValueError as exc:
                     raise ValueError(f"{title} · {exc}") from exc
-                validate_words(self.word_timings(song), cues, back)
 
     def preview(self, song):
         """Build a local browser preview with both original and backing clocks."""
@@ -467,62 +519,81 @@ class CatalogDraft:
 const cues = {cue_data};
 const words = {words_data};
 const estimates = {estimates_data};
+const edges = {json.dumps(preview_ref.get("previewWords", {}))};
 const line = document.getElementById("lyric");
-let activeCue = -1;
 const players = [...document.querySelectorAll("audio")];
 let audio = document.getElementById("back") || players[0];
 const offset = {offset};
 const shift = player => player.id === "original" ? offset : 0;
-for (const player of players) {{
-  player.onplay = () => {{
-    audio = player;
-    for (const other of players) if (other !== player) other.pause();
-  }};
-}}
+const rows = cues.map(([a,b,text], i) => {{
+  const row = document.createElement("span");
+  row.dir = "auto";
+  row.style.display = "block";
+  const nodes = [];
+  for (const part of text.split(/(\\s+)/)) {{
+    if (!part || /^\\s+$/.test(part)) {{ row.append(part); continue; }}
+    const node = document.createElement("bdi");
+    node.textContent = part;
+    nodes.push(node);
+    row.append(node);
+  }}
+  const windows = {{}};
+  for (const player of players) {{
+    const spans = new Map();
+    for (const [slot,start,end] of estimates[i] || []) spans.set(slot, [start,end,true]);
+    for (const [slot,start,end] of words[i] || []) spans.set(slot, [start,end,false]);
+    if (player.id === "original") {{
+      for (const [slot,start,end] of edges[i] || []) spans.set(slot, [start,end,true]);
+    }}
+    const values = [...spans.values()];
+    const start = values.length ? Math.min(...values.map(v => v[0])) : a;
+    const end = values.length ? Math.max(...values.map(v => v[1])) : b;
+    windows[player.id] = {{ start, end, spans }};
+  }}
+  if (a !== null && b !== null) {{
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.dir = "auto";
+    button.textContent = windows[audio.id].start.toFixed(2) + " · " + text;
+    button.onclick = () => {{ audio.currentTime = Math.max(0, windows[audio.id].start+shift(audio)); }};
+    item.append(button);
+    document.getElementById("cues").append(item);
+  }}
+  return {{ row, nodes, windows }};
+}});
 function display() {{
   const time = audio.currentTime-shift(audio);
-  const next = cues.findIndex(([a,b], index) => {{
-    if (a === null || b === null) return false;
-    const spans = [...(words[index] || []), ...(estimates[index] || [])].sort((a,b) => a[0]-b[0]);
-    return (spans[0]?.[0] === 0 ? spans[0][1] : a) <= time && time < Math.max(b, spans.at(-1)?.[2] || b);
-  }});
-  if (next !== activeCue) {{
-    activeCue = next;
-    line.replaceChildren();
-    let index = 0;
-    for (const part of (cues[next]?.[2] || "").split(/(\\s+)/)) {{
-      if (!part || /^\\s+$/.test(part)) {{ line.append(part); continue; }}
-      const node = document.createElement("bdi");
-      node.dataset.word = index++;
-      node.textContent = part;
-      line.append(node);
+  let position = 0;
+  for (const {{row,nodes,windows}} of rows) {{
+    const {{start,end,spans}} = windows[audio.id];
+    if (start === null || end === null || time < start || time >= end) {{
+      if (row.parentNode) row.remove();
+      continue;
     }}
+    if (line.children[position] !== row) line.insertBefore(row, line.children[position] || null);
+    position++;
+    nodes.forEach((node, slot) => {{
+      const span = spans.get(slot);
+      node.style.color = span && time >= span[0] ? "#7e22ce" : "";
+      node.title = span?.[2] ? "Estimated timing / תזמון משוער" : "";
+      node.style.textDecoration = span?.[2] ? "underline dashed" : "";
+    }});
   }}
-  for (const [index,a,b] of words[activeCue] || []) {{
-    const node = line.querySelector('[data-word="' + index + '"]');
-    if (node) node.style.color = time < a ? "" : "#7e22ce";
-  }}
-  for (const [index,a] of estimates[activeCue] || []) {{
-    const node = line.querySelector('[data-word="' + index + '"]');
-    if (node) {{
-      node.title = "Estimated timing";
-      node.style.textDecoration = "underline dashed";
-      node.style.color = time < a ? "" : "#7e22ce";
-    }}
-  }}
-  requestAnimationFrame(display);
+}}
+for (const player of players) {{
+  player.onplay = player.onseeking = () => {{
+    audio = player;
+    for (const other of players) if (other !== player) other.pause();
+    display();
+  }};
+  player.ontimeupdate = player.onpause = display;
+}}
+function tick() {{
+  if (!audio.paused) display();
+  requestAnimationFrame(tick);
 }}
 display();
-for (const [start, end, text] of cues) {{
-  if (start === null || end === null) continue;
-  const item = document.createElement("li");
-  const button = document.createElement("button");
-  button.dir = "auto";
-  button.textContent = start.toFixed(2) + " · " + text;
-  button.onclick = () => {{ audio.currentTime = Math.max(0, start+shift(audio)); }};
-  item.append(button);
-  document.getElementById("cues").append(item);
-}}
+tick();
 </script></html>''', encoding="utf8")
         return preview
 
@@ -586,8 +657,10 @@ for (const [start, end, text] of cues) {{
                 put[ref_file] = self.complete_words(song, reference)
                 correction = Path("corrections") / (song["id"] + ".json")
                 data = load_json(correction) if correction.exists() else {}
-                data.pop("words", None)
-                put[correction] = {**data, "lines": reference["lines"], **({"words": words} if words else {})}
+                for field in ("words", "vocalOnly", "estimatedWords", "previewWords"):
+                    data.pop(field, None)
+                put[correction] = {**data, "lines": reference["lines"], **({"words": words} if words else {}),
+                                   **self.timing_metadata(song, reference["lines"], words)}
         for song in self.baseline[1]:
             if song.get("ref") in previous - current:
                 remove.add(Path("corrections") / (song["id"] + ".json"))

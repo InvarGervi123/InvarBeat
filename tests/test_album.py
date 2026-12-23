@@ -49,8 +49,11 @@ class AlbumTests(unittest.TestCase):
             ref = json.loads(Path("public" + song["ref"]).read_text(encoding="utf8"))
             self.assertTrue(verified(ref["checks"]))
             self.assertLess(abs(len(ref["pitch"]) * .04 - song["back"]["duration"]), .05)
-            self.assertTrue(all(0 <= start < end <= song["back"]["duration"]+.01
-                                for start, end, _ in ref["lines"]))
+            for i, (start, end, _) in enumerate(ref["lines"]):
+                if start == end:
+                    self.assertIn(i, ref.get("vocalOnly", []))
+                    self.assertNotIn(str(i), ref.get("words", {}))
+                self.assertTrue(0 <= start <= end <= song["back"]["duration"]+.01)
 
     def test_official_lyrics(self):
         """Check every shipped cue against the supplied Markdown, in order."""
@@ -92,5 +95,8 @@ class AlbumTests(unittest.TestCase):
                 supplied = json.loads(Path("corrections/invarbeat-new-lyrics.json").read_text(encoding="utf8"))[song["title"]]
                 self.assertEqual([line[2] for line in ref["lines"]], [line for line in supplied.splitlines() if line.strip()])
                 self.assertTrue(all(a[1] <= b[0] for a, b in zip(ref["lines"], ref["lines"][1:])))
-                self.assertEqual(sum(len(v) for key in ("words", "estimatedWords") for v in ref.get(key, {}).values()), sum(len(row[2].split()) for row in ref["lines"]))
+                self.assertEqual(ref["vocalOnly"], list(range(len(ref["lines"]))))
+                correction = json.loads(Path(f"corrections/{song['id']}.json").read_text(encoding="utf8"))
+                for field in ("lines", "words", "estimatedWords", "previewWords", "vocalOnly"):
+                    self.assertEqual(ref.get(field), correction.get(field))
                 self.assertGreaterEqual(sum(bool(note) for note in ref["pitch"]), 25)

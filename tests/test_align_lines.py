@@ -35,7 +35,7 @@ class AlignmentTests(TestCase):
         self.assertEqual((result['matched'], result['unmatched']), (2, 1))
         self.assertEqual(unknown['matched'], 0)
         self.assertIsNotNone(unknown['review'][0]['originalProposal'])
-        self.assertEqual(lexical_tokens('דובר: שלום World!'), ['שלום', 'World!'])
+        self.assertEqual(lexical_tokens('דובר: שלום World!'), ['שלום', 'world'])
         cues[0][:2] = [0.25, 0.75]
         with patch('scripts.align_lines.decode', return_value=np.zeros(16000 * 12)):
             saved = align_lyrics(Aligner(), File(), File(), 0, cues)

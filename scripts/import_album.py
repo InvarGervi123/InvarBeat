@@ -243,14 +243,16 @@ def vocal_envelope(vocal, backing, offset, *, residual=None):
 def add_word_estimates(reference, vocal, backing, seconds, *, residual=None):
     """Derive display-only timing from current cues and anchors, replacing stale estimates."""
     lines, words = reference["lines"], reference.get("words", {})
-    reference.pop("estimatedWords", None)
-    if any(a is not None and b is not None and a < b and
+    closed = set(reference.get("vocalOnly", []))
+    estimates = {k: row for k, row in reference.pop("estimatedWords", {}).items() if int(k) in closed}
+    if any(row not in closed and a is not None and b is not None and a < b and
            len(text.split()) > len(words.get(str(row), words.get(row, [])))
            for row, (a, b, text) in enumerate(lines)):
         envelope = vocal_envelope(vocal, backing, reference["offset"], residual=residual)
-        estimates = estimate_words(lines, words, seconds, envelope if envelope.size else None)
-        if estimates:
-            reference["estimatedWords"] = estimates
+        legacy = [cue if i not in closed else [None, None, cue[2]] for i, cue in enumerate(lines)]
+        estimates.update(estimate_words(legacy, words, seconds, envelope if envelope.size else None))
+    if estimates:
+        reference["estimatedWords"] = estimates
     return reference
 
 
@@ -325,7 +327,7 @@ def run():
                 if edit.exists():
                     ref.update(json.loads(edit.read_text(encoding="utf-8-sig")))
                 ref["lines"] = [
-                    [round(a, 2), round(b, 2), text] for a, b, text in ref["lines"]
+                    [round(a, 3), round(b, 3), text] for a, b, text in ref["lines"]
                 ]
                 add_word_estimates(ref, *paths, g["back"]["duration"])
                 song["offset"] = ref["offset"]

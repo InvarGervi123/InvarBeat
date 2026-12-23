@@ -14,7 +14,7 @@ type DisplayWord = { timing: WordTiming; estimated: boolean };
 
 /** Fill edits and older references locally without moving their existing anchors.
  * New published songs already contain acoustic estimates from the offline pipeline. */
-function cueWords(reference: Reference, row: number): DisplayWord[] {
+function cueWords(reference: Reference, row: number, original: boolean) {
   const [start, end, text] = reference.lines[row];
   const count = text.match(/\S+/gu)?.length ?? 0;
   const words = new Map<number, DisplayWord>();
@@ -22,6 +22,12 @@ function cueWords(reference: Reference, row: number): DisplayWord[] {
     words.set(timing[0], { timing, estimated: true });
   for (const timing of reference.words?.[row] ?? [])
     words.set(timing[0], { timing, estimated: false });
+  if (reference.vocalOnly?.includes(row)) {
+    if (original)
+      for (const timing of reference.previewWords?.[row] ?? [])
+        words.set(timing[0], { timing, estimated: true });
+    return words;
+  }
 
   for (let first = 0; first < count; first++) {
     if (words.has(first)) continue;
@@ -47,7 +53,7 @@ function cueWords(reference: Reference, row: number): DisplayWord[] {
     }
     first = next - 1;
   }
-  return Array.from({ length: count }, (_, index) => words.get(index)!);
+  return words;
 }
 
 /** Keep both cues visible during real word-span overlaps, so neither is clipped. */
@@ -55,9 +61,10 @@ export function SyncedLyrics({
   reference,
   media,
   estimatedLabel,
-  offset = 0,
+  offset: originalOffset,
   upcoming,
 }: Props) {
+  const offset = originalOffset ?? 0;
   const [visible, setVisible] = useState({ active: [] as number[], next: -1 });
   const current = useRef(visible);
   const nodes = useRef(new Map<string, HTMLElement>());
@@ -67,15 +74,16 @@ export function SyncedLyrics({
   const rows = useMemo(
     () =>
       reference.lines.map(([start, end], row) => {
-        const words = cueWords(reference, row);
-        const first = words[0]?.timing[1] ?? start;
+        const slots = cueWords(reference, row, originalOffset !== undefined);
+        const words = Array.from(slots.values());
+        const first = words.length ? Math.min(...words.map(w => w.timing[1])) : start;
         const last = words.reduce(
           (latest, { timing }) => Math.max(latest, timing[2]),
           first,
         );
-        return { words, start: first, end, last };
+        return { words, slots, start: first, end, last };
       }),
-    [reference],
+    [reference, originalOffset],
   );
 
   useEffect(() => {
@@ -88,6 +96,7 @@ export function SyncedLyrics({
       let next = -1;
       let latest = -1;
       rows.forEach((row, index) => {
+        if (!row.words.length) return;
         if (row.start > time) {
           if (next < 0 || row.start < rows[next].start) next = index;
         } else {
@@ -149,7 +158,9 @@ export function SyncedLyrics({
           <h2 dir="auto" key={row}>
             {text.split(/(\s+)/u).map((part, i) => {
               if (!part || /^\s+$/u.test(part)) return part;
-              const { timing, estimated } = rows[row].words[index++];
+              const slot = rows[row].slots.get(index++);
+              if (!slot) return <bdi key={i}>{part}</bdi>;
+              const { timing, estimated } = slot;
               const key = row + ":" + timing[0];
               return (
                 <span
@@ -228,12 +239,17 @@ export function withLyricEdits(
   );
   const words: NonNullable<Reference["words"]> = {};
   const estimatedWords: NonNullable<Reference["estimatedWords"]> = {};
+  const previewWords: NonNullable<Reference["previewWords"]> = {};
+  const vocalOnly: number[] = [];
   lines.forEach((cue, index) => {
     const source = original.get(JSON.stringify(cue));
     if (source === undefined) return;
+    if (reference.vocalOnly?.includes(source)) vocalOnly.push(index);
+    if (reference.previewWords?.[source])
+      previewWords[index] = reference.previewWords[source];
     if (reference.words?.[source]) words[index] = reference.words[source];
     if (reference.estimatedWords?.[source])
       estimatedWords[index] = reference.estimatedWords[source];
   });
-  return { ...reference, lines, words, estimatedWords };
+  return { ...reference, lines, words, estimatedWords, vocalOnly, previewWords };
 }

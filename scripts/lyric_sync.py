@@ -246,12 +246,15 @@ class LyricSync:
                 count += 1
             if not count:
                 raise ValueError("Confirm at least one line first. / יש לאשר לפחות שורה אחת.")
-            validate_cues([row for row in updated if row[0] is not None and row[1] is not None], duration)
+            metadata = draft.timing_metadata(song, updated, words)
+            timed = [i for i, row in enumerate(updated) if row[0] is not None and row[1] is not None]
+            validate_cues([updated[i] for i in timed], duration,
+                          [j for j, i in enumerate(timed) if i in metadata.get("vocalOnly", [])])
             validate_words(words, updated, duration)
             song_id = song["id"]
             old_cues, old_words = draft.cues.get(song_id), draft.word_drafts.get(song_id)
             draft.cues[song_id] = updated
-            draft.word_drafts[song_id] = {"lines": updated, "words": words}
+            draft.word_drafts[song_id] = {"lines": updated, "words": words, **metadata}
             try:
                 draft.persist()
             except OSError:

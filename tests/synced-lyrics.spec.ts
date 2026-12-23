@@ -115,3 +115,49 @@ test("highlight progression follows the visual reading order", async ({ page }) 
     }
   }
 });
+
+test("album playback stays still through breaks and follows the vocal clock", async ({ page }) => {
+  const catalog = JSON.parse(readFileSync("public/catalog.json", "utf8"));
+  const open = async (id: string) => {
+    const song = catalog.find((s: { id: string }) => s.id === id);
+    await page.goto("/?song=" + id);
+    const dialog = page.locator("dialog");
+    const player = dialog.locator('audio[data-active="true"]');
+    await dialog.getByRole("button", { name: "Play", exact: true }).click();
+    await dialog.getByRole("button", { name: "Pause", exact: true }).click();
+    const seek = (time: number) => player.evaluate((el, seconds) => {
+      (el as HTMLAudioElement).currentTime = seconds;
+    }, time + song.offset);
+    return { dialog, seek, words: dialog.locator(".lyrics h2 .lyric-word") };
+  };
+  const solo = await open("e3c59732c04346a3");
+  await solo.seek(28.3);
+  await expect(solo.words.first()).toHaveText("אדם");
+  for (const t of [12, 102, 192, 284]) {
+    await solo.seek(t);
+    await expect(solo.words).toHaveCount(0);
+    await solo.seek(225.8);
+    await expect(solo.words.first()).toHaveText("הניגוב");
+  }
+
+  const cast = await open("437ca5da128044b6");
+  await cast.seek(19.6);
+  await expect(cast.words.first()).toHaveText("ברוך");
+  await expect(cast.dialog.locator(".lyrics h2 bdi")).toHaveText("ווקס:");
+  await cast.seek(40);
+  await expect(cast.words).toHaveCount(0);
+
+  const duet = await open("8ff941e900c3450d");
+  await duet.seek(53.25);
+  const pair = duet.words.filter({ hasText: /בשביל[וה]/ });
+  await expect(pair).toHaveCount(2);
+  await expect.poll(() => pair.evaluateAll(nodes =>
+    nodes.map(n => Math.round(parseFloat((n as HTMLElement).style.getPropertyValue("--sung"))))
+  )).toEqual([55, 55]);
+
+  const intro = await open("dcf049413977498d");
+  await intro.seek(-3.5);
+  await expect(intro.words.first()).toHaveText("רק");
+  await intro.seek(94.6);
+  await expect(intro.words.last()).toHaveText("אמילי");
+});

@@ -223,8 +223,9 @@ export function Detail({
     [switching, setSwitching] = useState(false),
     [err, fail] = useState(false);
   const [previewLyrics, setPreviewLyrics] = useState<Reference>();
+  const [loadLyrics, setLoadLyrics] = useState(false);
   useEffect(() => {
-    if (!playing || previewLyrics || !s.ref) return;
+    if (!loadLyrics || previewLyrics || !s.ref) return;
     const controller = new AbortController();
     void fetch(s.ref, { signal: controller.signal, cache: "no-cache" })
       .then((response) => response.json())
@@ -234,9 +235,11 @@ export function Detail({
           setPreviewLyrics(withLyricEdits(reference, lines));
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadLyrics(false);
+      });
     return () => controller.abort();
-  }, [playing, previewLyrics, s.id, s.ref]);
+  }, [loadLyrics, previewLyrics, s.id, s.ref]);
   useEffect(() => {
     const element = dialog.current!;
     const media = [...players.current];
@@ -279,7 +282,9 @@ export function Detail({
     fail(false);
     if (!player.paused) player.pause();
     else {
-      void player.play().catch(() => fail(true));
+      void player.play().catch((error) => {
+        if (error?.name !== "AbortError") fail(true);
+      });
       const standby = players.current[1 - active.current];
       if (standby) standby.preload = "auto";
     }
@@ -338,7 +343,10 @@ export function Detail({
                     time(e.currentTarget.currentTime);
                 }}
                 onPlay={() => {
-                  if (active.current === index) set(true);
+                  if (active.current === index) {
+                    setLoadLyrics(true);
+                    set(true);
+                  }
                 }}
                 onPause={() => {
                   if (active.current === index) set(false);
@@ -409,7 +417,7 @@ export function Detail({
               "קו תחתי מקווקו: תזמון משוער",
             )}
             media={() => players.current[active.current] ?? null}
-            offset={track === s.original ? (s.offset ?? 0) : 0}
+            offset={track === s.original ? (s.offset ?? 0) : undefined}
           />
         )}
         {err && (

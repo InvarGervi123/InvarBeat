@@ -12,6 +12,7 @@ import re
 import numpy as np
 
 from .import_album import RATE, add_word_estimates, decode, isolate, vocal_envelope
+from .align_lines import indexed_words
 
 
 def acoustic_onset(samples, anchor):
@@ -114,8 +115,8 @@ class WordAligner:
         a, b, _ = cues[index]
         left = index > 0 and a - cues[index-1][1] <= .85
         right = index + 1 < len(cues) and cues[index+1][0] - b <= .85
-        prefix = cues[index-1][2].split() if left else []
-        suffix = cues[index+1][2].split() if right else []
+        prefix = [word for _, word in indexed_words(cues[index-1][2])] if left else []
+        suffix = [word for _, word in indexed_words(cues[index+1][2])] if right else []
         start = cues[index-1][0] if left else a
         end = cues[index+1][1] if right else b
         if end - start > 26:
@@ -149,7 +150,9 @@ class WordAligner:
         vocal_envelope(original, backing, reference["offset"], residual=reduced)
         output = {}
         for i, (a, b, line) in enumerate(reference["lines"]):
-            words = re.findall(r"\S+", line)
+            indexed = indexed_words(line)
+            slots = [index for index, _ in indexed]
+            words = [word for _, word in indexed]
             if not words or b-a > 26:
                 if fill_gaps and (saved := reference.get("words", {}).get(str(i))):
                     output[str(i)] = saved
@@ -158,11 +161,12 @@ class WordAligner:
             en = len(re.findall(r"[A-Za-z]", line))
             lang = "he" if he > en else "en"
             if fill_gaps:
-                previous = reference.get("words", {}).get(str(i), [])
-                row = previous
+                saved = reference.get("words", {}).get(str(i), [])
+                previous = [[slots.index(entry[0]), *entry[1:]] for entry in saved if entry[0] in slots]
+                row = saved
                 if len(previous) < len(words):
                     candidates = self.recover(reduced, aligned, reference["lines"], i, words, lang, previous)
-                    row = keep_recovered_words(reference, i, candidates)
+                    row = keep_recovered_words(reference, i, [[slots[entry[0]], *entry[1:]] for entry in candidates])
                 if row:
                     output[str(i)] = row
                 continue
@@ -183,7 +187,7 @@ class WordAligner:
             if attack is not None and .065 <= second_word[1] - attack <= 2.3:
                 row = [[0, attack, second_word[1]], *(word for word in row if word[0] > 0)]
             if row:
-                output[str(i)] = row
+                output[str(i)] = [[slots[entry[0]], *entry[1:]] for entry in row]
         return output
 
 

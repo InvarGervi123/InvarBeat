@@ -2,6 +2,65 @@
 
 [Audio engineering](README.md) · [Offline processing](dsp.md) · [Playback and scoring](runtime.md)
 
+## Automatic full-song alignment
+
+For a new import, follow [Album Manager setup](../../README.md#automatic-lyric-timing). The automatic action needs the two recordings, a verified signed offset and the supplied text in performance order. It ignores all previous timestamps. The player uses static JSON and the media clock. It needs no models.
+
+### Why the earlier methods failed
+
+The original pipeline recovered from the private workspace used a timed transcript, sequence matching and manually corrected passages. Later word alignment worked inside existing cue windows. This history matters when comparing `fffea82`, `999373e`, `5d80086` and `9786112` with the second album. The new material lacked comparable seed times. Recognition sometimes missed whole turns or chose another occurrence of a repeated phrase. Even the recovered method placed the short repeated finale of `250b` over several performances.
+
+In `37a9cca`, missing lines occupied the entire interval between accepted anchors, including the start and end of the file. Subsequent estimation and browser interpolation painted every whitespace slot. For example, the first line of `e3c5` began at zero and ran through a long instrumental introduction. The first voice enters near 27.94 s. The abandoned retry for `437c` placed seven lines before the first voice near 19.25 s. More word refinement inside these windows cannot repair that displacement.
+
+The cached Hebrew speech model had narrow peaks and weak singing coverage. Strict agreement between original and reduced views discarded usable evidence. In the singing pilot many Hebrew sounds had their strongest output in Latin or Arabic letters. Keeping just the Hebrew character scores lost those matches.
+
+### Alignment and playback
+
+1. [Extract local evidence](../../scripts/auto_lyrics.py) from both the mix and the backing-reduced recording on the original clock. Use the untouched mix at uncovered edges. Cache 50 Hz model outputs independently of the lyrics.
+2. [Score the supplied characters](../../scripts/vocal_alignment.py) using multilingual singing probabilities, soft cross-script alternatives for Hebrew and a capped Hebrew speech bonus. Require vocal evidence and residual level. Keep display indices intact through matching, including punctuation, names and parenthetical replies.
+3. Search the full song in order. A sound can earn evidence only once on the main path. Waiting between phrases across a rest is free. Long holes block in-word transitions. Unsupported turns can be skipped. Refine attacks and releases against the reduced signal. A repeated final syllable may use the first separate burst as an estimate.
+4. A closely matching named response can double a lead suffix. For a skipped part of a repeated chorus, three preceding lines must establish a consistent shift before a second local acoustic search can place simultaneous words. These placements are estimates. No singer identification is performed.
+5. Map to the backing clock once, clip at its edges and keep original-only preview spans. Carry `vocalOnly` through drafts, corrections, preview and playback. Missing slots on these rows receive no sweep. A row without a main-path interval keeps a zero-width cut in the editor. Only explicit spans can activate it.
+
+### Recorded-audio audit
+
+The initial pilot used `250b` (short turns), `e3c5` (long breaks and repetitions), `ed46` (slow singing), `437c` (speaker changes) and `3fdf` (parenthetical responses) plus two original-album controls. The remaining six playable tracks were processed after the pilot. A further English test on INVAR exposed overlapping chorus lines. Only the second album's 11 playable references were updated.
+
+| Sample | Count | v1.6.0 | Automatic |
+| --- | ---: | ---: | ---: |
+| New album, mean absolute displayed entrance error | 115 | 2,184.5 ms | 46.9 ms |
+| New album, 90th percentile absolute entrance error | 115 | 6,723 ms | 126 ms |
+| New album, entrances within 200 ms | 115 | 49 | 109 |
+| New album, mean absolute individual word start error | 45 | 2,544.4 ms | 30.9 ms |
+| New album, time sweeping in 243.33 s of reviewed instrumental audio | 32 windows | 200.07 s | 0 s |
+| My Name Is Yoav, mean absolute entrance error | 6 | 113.3 ms | 11.2 ms |
+| נוסע ברכבי, mean absolute entrance error | 7 | 122.9 ms | 16.3 ms |
+| INVAR, mean absolute entrance error | 12 | 916.7 ms | 48.7 ms |
+| INVAR, mean absolute word start error | 6 | 412.8 ms | 10.5 ms |
+
+[New album landmarks](../../tests/lyric-audit.json) and [additional English landmarks](../../tests/lyric-english-audit.json) come from listening and inspecting the backing-reduced signal. The existing [pilot landmarks](../../tests/lyrics-onsets.json) are a separate control. All times are backing seconds. Keys are zero-based row and optional whitespace slot. The benchmark measures the first displayed sweep, including any early speaker label, and separately the first lexical word (2,098.1 ms to 46.9 ms on the new album). Missing marked predictions fail evaluation. Rest leakage counts the union of swept intervals across singers. The INVAR check also had zero leakage across six windows totaling 20 s in both versions.
+
+These samples were used during development. Four initial landmarks were revised on listening to shorter cuts to disambiguate adjacent syllables. No review landmarks enter inference. The samples have finite onset uncertainty and are not a blind test of unseen songs. Worst sampled new-album errors were 325 ms for an entrance and 257 ms for a word. No claim is made about every word ending. Accompaniment leakage, unmatched ad-libs, very quiet voices, and simultaneous singers with different words can still cause errors.
+
+On the backing clock 318 of 319 rows have timed vocals, with 1,360 stronger word matches and 121 estimates. The unsung countdown in `437c` remains editable. Some supplied words are absent from the recorded performance or lack enough support. Ten slots in `dcf0` are outside the usable backing interval and retained for original preview. A separate run from blank timestamps and empty model-output caches on `250b` reproduced the saved timings exactly.
+
+### Reproduce the comparison
+
+Use the private repository with v1.6.0 history. The tested local snapshots were Sylla `0a228acf0c1351ad0e2734604ee921d497d861e8` and Hebrew XLS-R `b2e683004903f1b11bee2c6092a7c323ed858d82`. The evaluation used PyTorch 2.13.0+cu126 and Transformers 5.15.0. From PowerShell, generate private candidates and score them against the same baseline.
+
+```powershell
+$ids = (Get-Content -Raw public/catalog.json | ConvertFrom-Json) |
+    Where-Object { $_.albumId -eq 'invarbeat-songs' -and $_.ref } |
+    Select-Object -ExpandProperty id
+$ids += '871b19eb9f0c', 'f7977cf48f93', 'cac729832e48'
+python -m scripts.auto_lyrics @ids
+python -m scripts.benchmark_auto --refs .cache/auto-lyrics
+python -m scripts.benchmark_auto --refs .cache/auto-lyrics --controls
+python -m scripts.benchmark_auto --refs .cache/auto-lyrics --english
+```
+
+Run `python -m scripts.benchmark_auto` alone to score the current new-album references without loading a model. The sections below document the earlier pipeline and experiments.
+
 ## Align the supplied words
 
 [The offline aligner](../../scripts/align_words.py) receives the released cues and the verified original/instrumental offset. It runs multilingual Whisper through faster-whisper and CTranslate2 against two views of the same material on the backing clock.
@@ -151,4 +210,4 @@ The pilot searches across the entire recording and supplied lyric sequence joint
 
 On the sung control, the current and raw global methods each covered five of seven manual onsets at 34 ms mean absolute error. Across the four shared markers, the current path averaged 34 ms and the raw global path averaged 27 ms. The two corroborated global placements averaged 42 ms versus 37 ms for the current method at those same markers. The multi-speaker song has no independently marked timestamps. Its one corroborated estimate is a new candidate, and removing its two soft anchors preserved the raw placements in this run.
 
-`python -m scripts.benchmark_global PATH_TO_XLSR_MODEL` reads four cached frame arrays and writes `.cache/lyrics-global-pilot.json`. The report keeps independent reference markers separate from acoustic estimates. The pilot was limited to the two recordings above. Album Manager continues to use the existing gap-recovery path.
+`python -m scripts.benchmark_global PATH_TO_XLSR_MODEL` reads four cached frame arrays and writes `.cache/lyrics-global-pilot.json`. The report keeps independent reference markers separate from acoustic estimates. The pilot was limited to the two recordings above. At the time of that pilot Album Manager used the existing gap-recovery path.

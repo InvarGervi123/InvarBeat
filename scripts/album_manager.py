@@ -72,7 +72,8 @@ class AlbumManager:
         ])
         self.buttons(song_form, 8, [("New song", self.new_song), ("Remove song", self.delete_song),
                                     ("Align lyrics", self.align_untimed), ("Align words", self.align_words), ("Edit word times", self.edit_word_times)])
-        self.buttons(song_form, 9, [("Lyrics Sync / סנכרון מילים", self.sync_lyrics)])
+        self.buttons(song_form, 9, [("Auto-sync full song / סנכרון אוטומטי מלא", self.auto_sync),
+                                    ("Lyrics Sync / סנכרון מילים", self.sync_lyrics)])
         bottom = ttk.Frame(root, padding=(12, 0, 12, 10))
         bottom.pack(fill="x")
         ttk.Button(bottom, text="Validate draft", command=self.safe(self.validate)).pack(side="left")
@@ -287,7 +288,7 @@ class AlbumManager:
                     if row[0] is None and row[2] == previous[2]:
                         row[:2] = previous[:2]
             self.set_lyrics(rows)
-            self.status.set("Review the lyrics and fill in missing start/end times before publishing.")
+            self.status.set("Save, generate the pair and auto-sync. / יש לשמור, לאמת את הזוג ולסנכרן אוטומטית.")
 
     def save_song(self):
         title, artist = self.title.get().strip(), self.artist.get().strip()
@@ -335,6 +336,23 @@ class AlbumManager:
         self.status.set("Aligning the saved lyrics against local audio…")
         self.background(lambda: self.draft.align_words(song), lambda count: self.status.set(f"Saved {count} supported word timings. Review before publishing."))
 
+    def auto_sync(self):
+        """Replace draft timings only when explicitly requested by the maintainer."""
+        self.save_song()
+        song = self.song
+        if any(a is not None for a, _, _ in self.draft.lyrics(song)) and not messagebox.askyesno(
+                "Auto-sync / סנכרון אוטומטי",
+                "Replace existing line and word timings in this draft? / להחליף את תזמוני השורות והמילים בטיוטה?"):
+            return
+        self.status.set("Finding vocal entrances… / איתור התחלות שירה…")
+        def done(result):
+            if self.song is song:
+                self.set_lyrics(result["lines"])
+            n = len(result["words"].keys() | result["estimatedWords"].keys())
+            total = len(result["lines"])
+            self.status.set(f"Draft synced {n}/{total} lines. / סונכרנו {n}/{total} שורות בטיוטה.")
+        self.background(lambda: self.draft.auto_sync(song), done)
+
     def align_untimed(self):
         """Stage uncertain timing proposals without blocking the desktop."""
         self.save_song()
@@ -342,7 +360,7 @@ class AlbumManager:
         self.status.set("Aligning supplied lyrics locally; this may take several minutes…")
         def done(result):
             self.set_lyrics(self.draft.lyrics(song))
-            self.status.set("Automatic lyric timings saved; estimates may be approximate. / תזמוני מילים אוטומטיים נשמרו; התזמון משוער.")
+            self.status.set("Review sparse matches or auto-sync the full song. / בדקו התאמות או סנכרנו את כל השיר.")
         self.background(lambda: self.draft.align_untimed(song), done)
 
     def edit_word_times(self):

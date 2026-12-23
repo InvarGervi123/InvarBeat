@@ -7,6 +7,7 @@ import unittest
 import numpy as np
 
 from scripts.album_manager_data import validate_words
+from scripts.align_lines import indexed_words
 from scripts.align_words import keep_recovered_words
 from scripts.lyric_estimates import estimate_words, syllable_weight
 
@@ -38,7 +39,12 @@ class WordTimingTests(unittest.TestCase):
                 key = str(row)
                 aligned = ref.get("words", {}).get(key, [])
                 estimated = ref.get("estimatedWords", {}).get(key, [])
-                self.assertEqual(sorted(span[0] for span in aligned + estimated), list(range(len(text.split()))))
+                slots = [span[0] for span in aligned + estimated]
+                if row in ref.get("vocalOnly", []):
+                    self.assertEqual(len(slots), len(set(slots)))
+                    self.assertTrue(set(slots) <= {i for i, _ in indexed_words(text)})
+                else:
+                    self.assertEqual(sorted(slots), list(range(len(text.split()))))
                 for _, start, end in estimated:
                     self.assertTrue(0 <= start < end <= song["back"]["duration"])
             if not ref.get("words"):
