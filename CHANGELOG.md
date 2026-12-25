@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 — 2026-12-25
+
+- Add local bilingual InvarBeat Studio for catalog editing, automatic processing, previews and reviewed publication.
+- Add versioned website settings and song overrides. Preserve the v1.6.1 catalog and default scoring.
+
 ## 1.6.1 — 2026-12-23
 
 - Improve automatic lyric synchronization for the new album.
