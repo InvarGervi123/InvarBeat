@@ -161,7 +161,17 @@ export function Library({
                       onClick={() => open(song)}
                     >
                       <span className="track-play" aria-hidden="true">
-                        <Play />
+                        {song.artwork ? (
+                          <img
+                            width="24"
+                            height="24"
+                            alt=""
+                            loading="lazy"
+                            src={song.artwork}
+                          />
+                        ) : (
+                          <Play />
+                        )}
                       </span>
                       <span className="song-title">
                         <b dir="auto">{song.title}</b>

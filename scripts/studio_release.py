@@ -149,22 +149,21 @@ def release(draft, version, note, progress, confirmation=""):
         progress("Backup / גיבוי")
         draft.backup()
         previous = Studio(draft.root / "baseline")
-        before = previous.backup()
-        shutil.copytree(previous.root / "backups" / before, draft.root / "backups" / before)
+        before = previous.backup(draft.root / "backups")
         stable(head)
         snapshots = {p: p.read_bytes() if p.exists() else None for p in touched}
+        paths = [str(p) for p in touched]
         progress("Commit / שמירה בגיט")
         try:
             for p in put:
                 atomic(p, folder / p)
             for p in remove:
                 p.unlink()
-            paths = [str(p) for p in touched]
             git("add", "-A", "--", *paths)
             git("commit", "-m", "Publish InvarBeat v" + version, "--only", "--", *paths)
         except Exception:
             if git("rev-parse", "HEAD") == head:
-                git("reset", "-q", "HEAD", "--", *paths) if "paths" in locals() else None
+                git("reset", "-q", "HEAD", "--", *paths)
                 for p, data in snapshots.items():
                     if data is None:
                         p.unlink(missing_ok=True)
@@ -174,7 +173,8 @@ def release(draft, version, note, progress, confirmation=""):
         draft.pointer.replace(draft.root / ("released-" + head + ".json"))
         fresh = Studio(draft.root)
         fresh.parked = draft.parked
-        fresh.cues = {s["id"]: draft.lyrics(s) for s in draft.songs if s.get("listenOnly")}
+        fresh.cues = {s["id"]: draft.cues[s["id"]] for s in draft.songs
+                      if s.get("listenOnly") and s["id"] in draft.cues}
         fresh.word_drafts = {k: v for k, v in draft.word_drafts.items() if k in fresh.cues}
         fresh.persist()
         progress("Push origin/main")

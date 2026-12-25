@@ -360,7 +360,11 @@ function App() {
   );
 }
 // Register after rendering, only for production and without forcing a reload.
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
+if (
+  import.meta.env.PROD &&
+  !document.getElementById("studio-config") &&
+  "serviceWorker" in navigator
+) {
   void navigator.serviceWorker
     .register("/sw.js", { updateViaCache: "none" })
     .catch(() => {

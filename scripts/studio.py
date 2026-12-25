@@ -49,6 +49,7 @@ class Controller:
             draft.persist()
         self.preview = {}
         self.env = diagnostics()
+        self.branch = git("branch", "--show-current")
 
     def state(self):
         """Return only editable metadata, schema and diagnostics."""
@@ -58,7 +59,7 @@ class Controller:
                     lyrics={s["id"]: d.lyrics(s) for s in d.songs}, config=d.config,
                     changes=d.summary(), reports=d.reports, environment=self.env,
                     backups=sorted([p.parent.name for p in (self.root / "backups").glob("*/state.json")], reverse=True),
-                    pending=self.pending.exists(), branch=git("branch", "--show-current"),
+                    pending=self.pending.exists(), branch=self.branch,
                     version=load_json(Path("public/version.json"))["version"],
                     preview=self.preview_url, job=self.job)
 
@@ -79,7 +80,9 @@ class Controller:
         for index, sid in enumerate(ids):
             if self.cancel.is_set():
                 return "Paused / מושהה"
-            song = d.song(sid)
+            song = next((s for s in d.songs if s["id"] == sid), None)
+            if not song:
+                continue
             self.progress(song["title"], index, len(ids))
             try:
                 d.process(song, data.get("preset", "full"), data.get("gap", 3), data.get("force", False))
@@ -112,6 +115,8 @@ class Controller:
                 result = release(d, data["version"], data["note"], self.progress, phrase)
             elif action == "validate":
                 d.validate()
+            if action in ("restore", "publish"):
+                self.pending.unlink(missing_ok=True)
             self.progress(result)
         except Exception as exc:
             self.job["error"] = True
@@ -176,18 +181,25 @@ class Controller:
                 result = {}
                 if action == "update":
                     d.update(data)
+                elif action == "artist":
+                    for kind, rows in (("song", d.songs), ("album", d.albums)):
+                        if kind in data["targets"]:
+                            ids = [row["id"] for row in rows if row["artist"] == data["before"]]
+                            d.update(dict(kind=kind, ids=ids, changes=dict(artist=data["after"])))
                 elif action == "config":
                     d.configure(data["config"])
                 elif action == "import":
-                    ids, skipped = d.ingest(unpack(files, self.root / "uploads"), data.get("album"), data.get("artist"))
+                    with TemporaryDirectory(dir=self.root) as spool:
+                        ids, skipped = d.ingest(unpack(files, Path(spool)), data.get("album"), data.get("artist"))
                     result.update(ids=ids, skipped=skipped)
                 elif action == "asset":
                     (name, path), = files
                     role = data["role"]
                     if role in ("original", "back"):
                         d.replace(d.song(data["id"]), role, dict(d.import_asset(path), name=name))
-                    elif role == "cover":
-                        next(a for a in d.albums if a["id"] == data["id"])["artwork"] = d.import_asset(path, artwork=True)
+                    elif role in ("cover", "trackArt"):
+                        rows = d.albums if role == "cover" else d.songs
+                        next(a for a in rows if a["id"] == data["id"])["artwork"] = d.import_asset(path, artwork=True)
                     elif role in ("logo", "favicon"):
                         d.config["values"][role] = d.import_asset(path, artwork=True)
                     else:
@@ -246,6 +258,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != self.server.host:
             return self.send_error(403)
         path = urlsplit(self.path).path
+        if path == "/favicon.ico":
+            return self.send(Path("public/logo.svg"), "image/svg+xml")
         if self.server.preview:
             if not app.preview:
                 return self.send_error(404)
@@ -354,7 +368,8 @@ def main():
     if "--no-browser" not in sys.argv:
         webbrowser.open(url)
     try:
-        Event().wait()
+        while True:
+            Event().wait(1)
     except KeyboardInterrupt:
         for server in servers:
             server.shutdown()

@@ -314,7 +314,7 @@ dialog,
 .banner h2 {
   font-size: 25px;
 }
-.banner svg {
+.banner > svg {
   position: absolute;
   inset-inline-end: 3%;
   top: 12%;
@@ -573,7 +573,7 @@ dialog footer {
   .drop {
     padding: 16px;
   }
-  .banner svg {
+  .banner > svg {
     display: none;
   }
   .banner p {

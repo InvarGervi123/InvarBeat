@@ -35,7 +35,7 @@ export function AudioDiagnostics({
       : value.toFixed(1) + " " + unit;
   const status =
     observation?.rejection === "level"
-      ? t("Below −", "מתחת ל־‎−")+Math.abs(site.gate)+" dBFS"
+      ? t("Below −", "מתחת ל־‎−") + Math.abs(site.gate) + " dBFS"
       : observation?.rejection === "clarity"
         ? t("Low pitch confidence", "ודאות גובה צליל נמוכה")
         : observation?.rejection === "range"

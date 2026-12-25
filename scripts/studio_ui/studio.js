@@ -22,6 +22,8 @@ const t = (en, il) => (he ? il : en);
 const paths = {
   home: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   songs: "M9 17V5l12-3v14M9 17a3 3 0 1 1-3-3h3M21 16a3 3 0 1 1-3-3h3",
+  artists:
+    "M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M9 3a4 4 0 1 0 .01 0M17 4a4 4 0 0 1 0 7M18 15q4 0 4 6",
   albums: "M12 2a10 10 0 1 0 .001 0M12 9a3 3 0 1 0 .001 0M5 12a7 7 0 0 1 7-7",
   import: "M12 16V3m-6 6 6-6 6 6M3 15v6h18v-6",
   process: "M2 9v6m4-9v12M10 2v20m4-17v14m4-12v10m4-7v4",
@@ -41,7 +43,8 @@ const icon = (k) =>
 const names = () => ({
   home: t("Overview", "סקירה"),
   albums: t("Albums", "אלבומים"),
-  songs: t("Songs & artists", "שירים ואמנים"),
+  songs: t("Songs", "שירים"),
+  artists: t("Artists", "אמנים"),
   import: t("Import", "ייבוא"),
   process: t("Audio processing", "עיבוד שמע"),
   settings: t("Site settings", "הגדרות האתר"),
@@ -205,6 +208,7 @@ function editor() {
  ${
    song
      ? `${albums(r.albumId)}${input("category", t("Category", "קטגוריה"), r.category)}<div class="row">${check("featured", t("Featured", "מומלץ"), r.featured) + check("hidden", t("Hidden", "מוסתר"), r.hidden) + check("listenOnly", t("Listen only", "האזנה בלבד"), r.listenOnly)}</div>
+ <div class="row">${r.artwork ? `<img src="${esc(r.artwork.slice(1))}" alt="">${btn("clearArt", t("Remove cover", "הסרת עטיפה"))}` : ""}${upload("trackArt", t("Song cover", "עטיפת השיר"), art)}</div>
  <div class="grid">${role("original", t("Original", "מקור")) + role("back", t("Instrumental", "פלייבק"))}</div>
  <label>${t("Lyrics · plain lines or start / end / text separated by tabs", "מילים · שורות רגילות או התחלה, סיום וטקסט מופרדים בטאב")}<textarea id="lyrics" dir="auto">${esc(words(S.lyrics[r.id]))}</textarea></label>
  <div class="row">${btn("process-one", t("Process song", "עיבוד שיר"), "primary", "process") + btn("force", t("Replace timings", "החלפת תזמונים"))}</div>`
@@ -214,6 +218,19 @@ function editor() {
  }
  </section>`
   }</div></div>`;
+}
+function artists() {
+  const credits = [
+    ...new Set([...S.songs, ...S.albums].map((r) => r.artist)),
+  ].sort();
+  return `<section class="stack"><p>${t("Rename matching credits across selected collections. Add artists by entering a new credit on a song or album.", "שינוי קרדיטים תואמים לפי בחירה. הוסיפו אמן בהזנת קרדיט חדש בשיר או באלבום.")}</p>
+ ${credits
+   .map((artist, i) => {
+     const tracks = S.songs.filter((s) => s.artist === artist),
+       albums = S.albums.filter((a) => a.artist === artist);
+     return `<div class="line" data-credit="${esc(artist)}"><span>${input("artist-" + i, t("Credit", "קרדיט"), artist, 'dir="auto"')}<div class="row">${tracks.length ? check("tracks-" + i, tracks.length + " " + names().songs, true) : ""}${albums.length ? check("collections-" + i, albums.length + " " + names().albums, true) : ""}</div></span>${btn("rename", t("Apply…", "החלה…"), "", "", `value="${i}"`)}</div>`;
+   })
+   .join("")}</section>`;
 }
 function bulk() {
   return `<section class="stack"><h2>${t("Bulk edit", "עריכה קבוצתית")} · ${selected.size}</h2><p>${t("Use search and Select visible to rename an artist. Blank fields keep existing values.", "חפשו אמן ובחרו את המוצגים לשינוי שם. שדות ריקים לא ישתנו.")}</p>
@@ -278,7 +295,7 @@ function fields() {
             ? `<input type="checkbox" ${attr} ${v ? "checked" : ""}>`
             : `<input ${attr} type="${f.kind}" value="${esc(v)}" ${f.kind === "number" ? `min="${f.min}" max="${f.max}"` : `maxlength="${key === "brand" ? 24 : 120}"`} required>`;
     (groups[group] ??= []).push(
-      `<div class="field" title="${esc(desc)}"><label for="${key}">${label}</label>${control}<div class="between"><small>${esc(desc)}</small>${btn("reset", t("Reset", "איפוס"), "", "", `value="${key}"`)}</div></div>`,
+      `<div class="field" title="${esc(f.hint ? t(...f.hint) : desc)}"><label for="${key}">${label}</label>${control}${f.hint ? `<small>${esc(t(...f.hint))}</small>` : ""}<div class="between"><small>${esc(desc)}</small>${btn("reset", t("Reset", "איפוס"), "", "", `value="${key}"`)}</div></div>`,
     );
   }
   return (
@@ -305,13 +322,13 @@ async function preview() {
 }
 function publish() {
   const next = S.version.split(".").map(Number);
-  if (S.songs.length !== 23 && S.changes.some((s) => s.startsWith("+ "))) {
+  if (S.changes.some((s) => s.startsWith("+ "))) {
     next[1]++;
     next[2] = 0;
   } else next[2]++;
   const note = S.changes.length
-    ? "Update " + S.changes.slice(0, 4).join(" · ").slice(0, 430)
-    : "Maintenance release";
+    ? t("Update ", "עדכון ") + S.changes.slice(0, 4).join(" · ").slice(0, 430)
+    : t("Maintenance release", "גרסת תחזוקה");
   return `${changes()}<section class="stack"><div class="between"><h2>${t("Release candidate", "מועמדת לפרסום")}</h2><span class="pill">${esc(S.branch)} · v${esc(S.version)}</span></div>
  ${input("version", t("Next version", "גרסה הבאה"), next.join(".")) + input("note", t("Changelog", "יומן שינויים"), note, 'maxlength="500"')}
  <p>${t("Check runs local tests and builds an isolated copy. Publishing repeats checks, backs up, commits and pushes to origin/main. Public hosting exposes media URLs.", "בדיקה מקומית מריצה בדיקות ובונה עותק מבודד. פרסום חוזר על הבדיקות, מגבה, יוצר קומיט ודוחף אל origin/main. אחסון ציבורי חושף קישורי מדיה.")}</p>
@@ -330,6 +347,7 @@ function render() {
     home,
     albums: editor,
     songs: editor,
+    artists,
     process: processing,
     import: importing,
     settings,
@@ -488,7 +506,26 @@ async function flush() {
       await send(isConfig ? "config" : "update", data);
       await reload(false);
       if (!dirty) {
+        report();
         top();
+        if (current && (page === "songs" || page === "albums")) {
+          const old = $(".pick.on span");
+          const row = (page === "songs" ? S.songs : S.albums).find(
+            (r) => r.id === current,
+          );
+          if (old && row) {
+            old.innerHTML =
+              esc(row.title) +
+              `<small>${esc(row.artist)} ${row.hidden ? "◌" : ""} ${row.featured ? "★" : ""}</small>`;
+            old.closest("[data-search]").dataset.search = [
+              row.title,
+              row.artist,
+              row.category,
+            ]
+              .join(" ")
+              .toLowerCase();
+          }
+        }
         if ($("#live")?.checked) await preview();
       }
     })
@@ -568,6 +605,20 @@ async function click(button) {
           ? { changes: { clearArt: true } }
           : { move: id === "up" ? -1 : 1 };
     await run("update", { kind, ids: [current], ...op });
+  }
+  if (id === "rename") {
+    const i = button.value,
+      after = $("#artist-" + i).value.trim(),
+      before = button.closest("[data-credit]").dataset.credit;
+    const targets = [];
+    if ($("#tracks-" + i)?.checked) targets.push("song");
+    if ($("#collections-" + i)?.checked) targets.push("album");
+    if (!after || !targets.length)
+      throw Error(
+        t("Enter a credit and choose a target.", "יש לבחור יעד ולמלא קרדיט."),
+      );
+    if (await ask(before + " → " + after + "?"))
+      await run("artist", { before, after, targets });
   }
   if (id === "bulk") {
     const changes = {},
@@ -665,7 +716,12 @@ document.addEventListener("input", (e) => {
   if (el.id === "search") {
     filter = el.value.toLowerCase();
     if (page === "settings") {
-      if (!dirty) $("#settings").innerHTML = fields();
+      flush()
+        .then(() => {
+          if (page === "settings" && !dirty)
+            $("#settings").innerHTML = fields();
+        })
+        .catch(failure);
     } else search();
     return;
   }
@@ -703,7 +759,7 @@ document.addEventListener("change", (e) => {
   });
 });
 window.addEventListener("beforeunload", (e) => {
-  if (dirty) {
+  if (dirty || $("#saved")?.textContent === t("Saving…", "שומר…")) {
     e.preventDefault();
     e.returnValue = "";
   }

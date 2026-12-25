@@ -19,6 +19,7 @@ export interface Song {
   title: string;
   artist: string;
   art: number;
+  artwork?: string;
   featured?: boolean;
   category?: string;
   hidden?: boolean;

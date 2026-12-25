@@ -2,6 +2,7 @@
 from copy import deepcopy
 from hashlib import sha256
 import json
+import math
 from pathlib import Path
 import re
 import shutil
@@ -15,7 +16,7 @@ ROOT = Path(".cache/studio")
 SCHEMA = load_json(Path(__file__).resolve().parents[1] / "src/site-schema.json")
 AUDIO = {".mp3", ".wav", ".ogg", ".flac"}
 ART = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
-MARKER = re.compile(r"קריוקי|פלייבק|\binstrumental\b|\bkaraoke\b", re.I)
+MARKER = re.compile(r"קריוקי|פלייבק|(?<![^\W_])(?:instrumental|karaoke)(?![^\W_])", re.I)
 
 
 def checked(config, songs, exists):
@@ -140,6 +141,15 @@ class Studio(CatalogDraft):
         """Validate the entire settings transaction, including imported artwork."""
         self.config = checked(config, self.songs, lambda u: self.path(u).is_file())
 
+    @staticmethod
+    def assets(albums, songs):
+        """Include individual track covers and collection art."""
+        return CatalogDraft.assets([*albums, *songs], songs)
+
+    def lyrics(self, song):
+        """Keep the private lyric editor populated for parked karaoke tracks."""
+        return super().lyrics({**song, **self.parked.get(song["id"], {})})
+
     def mode(self, song, listen):
         """Park a playable reference so switching mode is reversible without inference."""
         sid = song["id"]
@@ -154,6 +164,8 @@ class Studio(CatalogDraft):
     def text(self, song, text):
         """Keep exact matching cues and their word metadata when editing timed TSV."""
         rows = parse_cues(text)
+        if any(v is not None and not math.isfinite(v) for row in rows for v in row[:2]):
+            raise ValueError("Use finite seconds / יש להזין מספר שניות תקין")
         if rows != self.lyrics(song):
             self.cues[song["id"]] = rows
 
@@ -194,7 +206,7 @@ class Studio(CatalogDraft):
                         row[key] = True
                     else:
                         row.pop(key, None)
-                elif kind == "album" and key == "clearArt":
+                elif key == "clearArt":
                     row.pop("artwork", None)
                 else:
                     raise ValueError("Invalid field.")
@@ -286,6 +298,8 @@ class Studio(CatalogDraft):
             raise ValueError("Strict review flagged a weak guide. Listen before approving.")
         cues = self.lyrics(song)
         if preset != "guide" and cues and (force or any(a is None or b is None for a, b, _ in cues)):
+            if not force and any(a is not None or b is not None for a, b, _ in cues):
+                raise ValueError("Mixed timing. Review or confirm Replace timings. / בדקו או אשרו החלפת תזמונים.")
             self.auto_sync(song)
 
     def validate(self):
@@ -293,6 +307,10 @@ class Studio(CatalogDraft):
         self.configure(self.config)
         super().validate()
         for song in self.songs:
+            if not song.get("ref") and not song.get("listenOnly") and song.get("back") and song.get("original"):
+                raise ValueError(song["title"] + " · Process or choose listen-only. / יש לעבד או לבחור בהאזנה בלבד.")
+            if song.get("artwork") and not self.path(song["artwork"]).is_file():
+                raise ValueError("Missing cover · " + song["title"])
             for role in ("original", "back"):
                 if track := song.get(role):
                     path = self.path(track["url"])
@@ -304,10 +322,10 @@ class Studio(CatalogDraft):
         return self.assets(self.albums, self.songs) | {v["ref"] for v in self.parked.values()} | {
             v for k, v in self.config["values"].items() if SCHEMA[k]["kind"] == "asset" and v.startswith("/albums/")}
 
-    def backup(self):
+    def backup(self, destination=None):
         """Save a self-contained local snapshot, only exposing completed backups."""
         from datetime import datetime
-        folder = self.root / "backups" / (datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid4().hex[:6])
+        folder = (destination or self.root / "backups") / (datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid4().hex[:6])
         for url in self.assets_used():
             target = folder / url[1:]
             target.parent.mkdir(exist_ok=True, parents=True)
@@ -328,7 +346,9 @@ class Studio(CatalogDraft):
             self.path(url)
             source = folder / url[1:]
             if url.endswith(".json"):
-                self.store_ref(url, load_json(source))
+                current = self.public / url[1:]
+                if not current.exists() or source.read_bytes() != current.read_bytes():
+                    self.store_ref(url, load_json(source))
             else:
                 imported = self.import_asset(source, artwork=url.startswith("/albums/"))
                 if url != (imported if isinstance(imported, str) else imported["url"]):
@@ -345,7 +365,7 @@ class Studio(CatalogDraft):
                 if row != prior:
                     keys = [k for k in row.keys() | (prior or {}).keys() if row.get(k) != (prior or {}).get(k)]
                     changes.append(("+ " if not prior else "Δ ") + row["title"] + " · " + ", ".join(sorted(keys)))
-                if row in self.songs and (row["id"] in self.cues or row.get("ref") in self.refs):
+                if after is self.songs and (row["id"] in self.cues or row.get("ref") in self.refs):
                     changes.append("♫ " + row["title"])
             changes.extend("− " + s["title"] for s in old.values())
             if [s["id"] for s in before] != [s["id"] for s in after]:
