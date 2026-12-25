@@ -80,3 +80,7 @@ The new album has automatic approximate line and word timings for its 11 playabl
 The working tree and local Album Manager draft contain new timings for the 11 playable second-album tracks. The jingle remains listen-only. Supplied lyric strings, audio, offsets, pitch data and original-album references are unchanged. The manager's bilingual full-song action infers timing locally from a verified pair and untimed text. Only explicitly timed words animate on automatic rows.
 
 Across 115 sampled entrances, mean absolute error fell from 2,184.5 to 46.9 ms. Across 32 reviewed instrumental windows the player swept for 0 of 243.33 seconds. The audit also covers English, repeated refrains and overlapping voices. These are development samples with finite marking uncertainty. See [results and reproduction](docs/audio/alignment.md#automatic-full-song-alignment). Released as v1.6.1.
+
+## v1.7.0 Studio · local preparation, 2026-12-25
+
+The local codex/studio-1.7 branch adds a bilingual loopback Studio, a separate read-only preview, versioned static player settings, immutable draft history and a confirmation-gated publication workflow. The catalog, all 23 songs, credits, lyrics, audio and pitch references are unchanged from v1.6.1. No push to the project remote or Render deployment. [Implementation and verification log](STUDIO_PROGRESS.md) · [Owner guide](docs/studio.md) · [Settings](docs/studio-settings.md)

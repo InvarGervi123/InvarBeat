@@ -22,6 +22,20 @@ The deployable artifact is a directory of static files. The maintainer builds th
 
 The navigation state lives in the root component. A direct link uses `/?song=<id>` and opens a detail dialog. Moving to karaoke unmounts the preview. A permission request belongs to one Input instance. Closing its context before the permission prompt resolves also stops any subsequently acquired track. Leaving a take releases the stream and cancels animation callbacks. The backing element's ended event saves a full take. Finish and save stores an incomplete take.
 
+## Studio 1.7
+
+[Owner workflow, limitations and recovery](docs/studio.md) · [Versioned settings](docs/studio-settings.md)
+
+Studio uses Python standard-library HTTP and an unbundled, dependency-free browser UI under `scripts/studio_ui`. This keeps the established offline analysis code callable in-process. Neither the editor nor its endpoints are part of Render or dist. One process holds a workspace lock. Both HTTP listeners bind to 127.0.0.1 with distinct ports and exact Host checks. Admin URLs contain a per-launch random capability. POST requests require the matching Origin. The read-only preview overlays draft data, media, an inert configuration element and edited references on the built static app. It does not register the service worker. Treat local users and the checkout as trusted.
+
+`scripts/studio_data.py` extends CatalogDraft. Atomic head replacement selects a private JSON revision, with 60 previous revision IDs and a redo stack. A digest locks the draft to the baseline catalog, settings and version. Generated references are stored by digest, so undo can return to an earlier recording pair. Original media stays byte-addressed. The UI submits only editable fields and opaque upload IDs. ZIP entries are bounded and flattened to generated paths. Asset and static SVG checks come from the legacy engine. Backups materialize the referenced assets and complete draft state before exposing the snapshot for restoration.
+
+`scripts/studio.py` serializes mutations and checks the last observed revision. A background job saves the remaining song IDs and checkpoints verified guides before calling the unchanged AutomaticLyrics path. Cancellation occurs between songs. Progress events append to a private JSONL log. Pitch gaps describe unvoiced guide frames. They may include uncertain detections. No generated observation enters the production scorer.
+
+`src/site-schema.json` supplies bilingual controls and defaults. Studio validates import and scope, then `scripts/check-site.mjs` independently validates static inputs before building. `src/site.ts` resolves the bundled configuration or the draft preview and computes scoring comparison groups per song. Default scoring remains version 2. The values in the playback section below are defaults. The manifest builder applies installed appearance settings to dist. No secret values or unrestricted markup are configurable.
+
+`scripts/studio_release.py` prepares release inputs and tests a temporary candidate against local Node dependencies. Only the confirmed path checks the remote, saves both backups, applies enumerated files and pushes a normal main commit. It attempts to restore files if a pre-commit operation fails. A failed push retains the local commit. Rollback stages a prior content snapshot and uses a higher release version. The optional Render verifier polls HTTPS release markers without a provider token.
+
 ## Import contract
 
 The manifest stores a stable normalized-title digest, title, artist, artwork index, optional original and back descriptors and an optional ref URL. A file descriptor contains the complete source basename for downloads, a content-derived URL and decoded duration in seconds. Renaming a canonical title changes its ID unless a normalization alias preserves the old key. When two recordings collide on a title and role the importer reports ambiguity and separates the extra recording. Use explicit aliases for future albums with colliding titles.

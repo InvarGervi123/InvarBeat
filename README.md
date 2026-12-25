@@ -115,11 +115,19 @@ npm run test:ui
 npm run preview
 ```
 
-The UI suite starts the built app and uses Google Chrome with a browser test audio device. If Chrome is unavailable, run `npx playwright install chromium` and set CHROME_CHANNEL to chromium. Preview normally uses http://localhost:4173. Stop the preview with Ctrl+C. Build output in dist includes the static assets and license notices.
+The Studio browser test also needs the Python audio requirements in the active environment. The UI suite starts the built app and uses Google Chrome with a browser test audio device. If Chrome is unavailable, run `npx playwright install chromium` and set CHROME_CHANNEL to chromium. Preview normally uses http://localhost:4173. Stop the preview with Ctrl+C. Build output in dist includes the static assets and license notices.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for contracts, scoring formulas and clock alignment. [PROJECT_STATE.md](PROJECT_STATE.md) records the verification boundaries.
 
-## Local Album Manager
+## InvarBeat Studio 1.7
+
+Use [the Studio administration guide](docs/studio.md) for everyday changes. See [all 48 settings, ranges and overrides](docs/studio-settings.md) and [local verification and remaining work](STUDIO_PROGRESS.md). Keep the checkout and backups private.
+
+Install Git, Node 24, Python 3.11–3.13 and Chrome. Run `npm ci` and `python -m venv .venv` from the checkout. On Windows run `.venv\Scripts\python.exe -m pip install -r scripts/requirements.txt` and launch `studio.cmd`. On Linux run `.venv/bin/python -m pip install -r scripts/requirements.txt` and launch `./studio.sh`. With a prepared Python environment use `python -m scripts.studio`. Follow [local model setup](#automatic-lyric-timing) for Hebrew and English word timing.
+
+Studio starts a private loopback editor and a separate site preview. Existing fields autosave to `.cache/studio`. Create an album or choose Singles, import recordings and optional matching lyric text, review the pairing report and preview both mixes. Customize the player under **Site settings**. Validate and run **Test & build** before release. Only the explicitly confirmed publish action can commit and push from clean, synchronized main. Read the [release and recovery procedure](docs/studio.md#validate-and-publish) before using it.
+
+## Local Album Manager (legacy)
 
 The manager is a Tk desktop tool in the private checkout. It is excluded from the deployed site. Install Git, Node 24, Python 3.11+ with Tk, and the repository dependencies.
 
