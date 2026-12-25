@@ -127,6 +127,22 @@ Install Git, Node 24, Python 3.11–3.13 and Chrome. Run `npm ci` and `python -m
 
 Studio starts a private loopback editor and a separate site preview. Existing fields autosave to `.cache/studio`. Create an album or choose Singles, import recordings and optional matching lyric text, review the pairing report and preview both mixes. Customize the player under **Site settings**. Validate and run **Test & build** before release. Only the explicitly confirmed publish action can commit and push from clean, synchronized main. Read the [release and recovery procedure](docs/studio.md#validate-and-publish) before using it.
 
+### Studio in pictures
+
+The screenshots show the local editor and its draft preview. [מדריך ניהול בעברית](docs/studio-he.md) · [English administration guide](docs/studio.md)
+
+| Dashboard | Album management |
+| --- | --- |
+| ![Studio dashboard](docs/images/studio/dashboard.webp) | ![Album management](docs/images/studio/albums.webp) |
+
+| Automatic synchronization | Configuration editor |
+| --- | --- |
+| ![Audio processing and automatic synchronization](docs/images/studio/synchronization.webp) | ![Site settings and live preview](docs/images/studio/settings.webp) |
+
+| Live preview | Publishing workflow |
+| --- | --- |
+| ![Draft site preview](docs/images/studio/preview.webp) | ![Validation and publishing](docs/images/studio/publishing.webp) |
+
 ## Local Album Manager (legacy)
 
 The manager is a Tk desktop tool in the private checkout. It is excluded from the deployed site. Install Git, Node 24, Python 3.11+ with Tk, and the repository dependencies.

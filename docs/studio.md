@@ -1,5 +1,7 @@
 # InvarBeat Studio 1.7
 
+[מדריך ניהול למתחילים בעברית](studio-he.md)
+
 Studio is an owner tool for the private checkout. It runs Python only on the maintainer's machine. Keep the repository, archives, local session URL and backups private. Only the maintainer imports or releases content. Confirm distribution rights before publishing. Anyone with a public asset URL may be able to download it even when a row or download button is hidden.
 
 ## Install and start
