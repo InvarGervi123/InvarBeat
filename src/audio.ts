@@ -1,3 +1,4 @@
+import { site } from "./site";
 /** Capture lives only for one take or calibration. There is no network sink. */
 import { pitchObserver } from "./core";
 import { TakeRecorder } from "./recording";
@@ -7,7 +8,7 @@ export class Input {
   private stream?: MediaStream;
   private analyser = this.context.createAnalyser();
   private samples = new Float32Array(2048);
-  private find = pitchObserver(2048);
+  private find = pitchObserver(2048, site.gate, site.clarity);
   /** Speech filters can obscure sustained vowels. */
   async open() {
     await this.context.resume();

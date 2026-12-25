@@ -1,3 +1,4 @@
+import { site } from "./site";
 /** Offline canvas renderer. No remote art or fonts can taint the export. */
 import { useEffect, useRef, useState } from "react";
 import { Copy, Download, Share2, RotateCcw, Link2 } from "lucide-react";
@@ -90,7 +91,7 @@ export function Results({
     )
     .join("  •  ");
   const text = [
-    "InvarBeat",
+    site.brand,
     song.title,
     badge,
     take.score + "%",
@@ -112,9 +113,9 @@ export function Results({
           "bold " + size + "px Outfit Variable, Heebo Variable, sans-serif";
         c.fillText(value, 540, y, 1010);
       }
-      line("InvarBeat", 54, 82);
+      line(site.brand, 54, 82);
       line(song.title, 64, 196);
-      line(take.score + "%", 180, 394, "#a855f7");
+      line(take.score + "%", 180, 394, site.accent);
       line(badge, 44, 480);
       line(metrics, 39, 565);
       line("Created & Developed by Invar Gervi", 28, 697);
@@ -162,10 +163,12 @@ export function Results({
         role="img"
       />
       <div className="actions">
-        <button className="primary" onClick={retry}>
-          <RotateCcw />
-          {t("Sing again", "שוב")}
-        </button>
+        {song.ref && (
+          <button className="primary" onClick={retry}>
+            <RotateCcw />
+            {t("Sing again", "שוב")}
+          </button>
+        )}
         <button onClick={share}>
           <Share2 />
           {t("Share", "שיתוף")}

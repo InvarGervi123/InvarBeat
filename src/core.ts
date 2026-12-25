@@ -19,6 +19,10 @@ export interface Song {
   title: string;
   artist: string;
   art: number;
+  featured?: boolean;
+  category?: string;
+  hidden?: boolean;
+  listenOnly?: boolean;
   albumId?: string;
   original?: Track;
   back?: Track;
@@ -59,7 +63,7 @@ export interface Take extends Grade {
   id: string;
   date: string;
   record: boolean;
-  scoringVersion?: number;
+  scoringVersion?: number | string;
   stoppedAt?: number;
 }
 /** Read preferences safely when storage is blocked or corrupted. */
@@ -116,7 +120,11 @@ export interface PitchObservation {
 }
 
 /** Expose raw estimator output alongside the accepted scoring observation. */
-export function pitchObserver(size: number) {
+export function pitchObserver(
+  size: number,
+  gate = MIC_RMS_GATE_DB,
+  confidence = 75,
+) {
   const estimator = PitchDetector.forFloat32Array(size);
   estimator.minVolumeDecibels = -42;
   return (samples: Float32Array, rate: number): PitchObservation => {
@@ -125,9 +133,9 @@ export function pitchObserver(size: number) {
     const rmsDb = 10 * Math.log10(squares / samples.length);
     const [hz, clarity] = estimator.findPitch(samples, rate);
     const rejection =
-      rmsDb < MIC_RMS_GATE_DB
+      rmsDb < gate
         ? "level"
-        : clarity < 0.75
+        : clarity < confidence / 100
           ? "clarity"
           : hz < 70 || hz >= 1100
             ? "range"
@@ -161,9 +169,12 @@ export function frame(seconds: number, latency: number) {
   return Math.floor((seconds - latency / 1000) / 0.04);
 }
 /** Fold differences into the nearest octave. Half a semitone receives full credit, and credit reaches zero at 1.25 semitones. */
-function affinity(a: number, b: number) {
+function affinity(a: number, b: number, tolerance: number) {
   const delta = Math.abs(a - b) % 12;
-  return Math.max(0, Math.min(1, (1.25 - Math.min(delta, 12 - delta)) / 0.75));
+  return Math.max(
+    0,
+    Math.min(1, (tolerance / 100 + 0.75 - Math.min(delta, 12 - delta)) / 0.75),
+  );
 }
 /** Distinguishes comparable takes while retaining older history. */
 export const SCORING_VERSION = 2;
@@ -173,7 +184,18 @@ export const SCORING_VERSION = 2;
 export class PerformanceScore {
   private matches: Float32Array;
   private notes: number[];
-  constructor(notes: number[]) {
+  private rules;
+  constructor(
+    notes: number[],
+    rules = {
+      tolerance: 50,
+      attack: 200,
+      pitchWeight: 60,
+      timingWeight: 30,
+      durationWeight: 10,
+    },
+  ) {
+    this.rules = rules;
     this.notes = notes;
     this.matches = new Float32Array(notes.length);
   }
@@ -181,7 +203,9 @@ export class PerformanceScore {
   /** Map the measured pitch to fractional credit at this exact reference frame. */
   add(index: number, midi: number) {
     if (this.notes[index])
-      this.matches[index] = midi ? affinity(midi, this.notes[index]) : 0;
+      this.matches[index] = midi
+        ? affinity(midi, this.notes[index], this.rules.tolerance)
+        : 0;
   }
 
   /** Recent pitch accuracy over voiced reference frames in the latest second. */
@@ -219,7 +243,10 @@ export class PerformanceScore {
       while (i < limit && this.notes[i] === n) {
         const match = this.matches[i];
         // Use the strongest early match. One partial transient cannot lock in a bad onset.
-        attack = Math.max(attack, match * Math.max(0, 1 - (i - first) / 5));
+        attack = Math.max(
+          attack,
+          match * Math.max(0, 1 - ((i - first) * 40) / this.rules.attack),
+        );
         credit += match;
         frames++;
         i++;
@@ -245,11 +272,12 @@ export class PerformanceScore {
       sustain += held / (i - first);
     }
     const duration = (100 * sustain) / (count || 1);
+    const { pitchWeight: p, timingWeight: t, durationWeight: d } = this.rules;
     return {
       pitch: Math.round(pitch),
       timing: Math.round(timing),
       duration: Math.round(duration),
-      score: Math.round(0.6 * pitch + 0.3 * timing + 0.1 * duration),
+      score: Math.round((p * pitch + t * timing + d * duration) / (p + t + d)),
     };
   }
 }

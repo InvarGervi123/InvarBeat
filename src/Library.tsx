@@ -1,3 +1,4 @@
+import { site, scoringVersion } from "./site";
 /** Catalog cards are silent until the listener opens a song and presses play. */
 import { useEffect, useRef, useState } from "react";
 import {
@@ -12,7 +13,6 @@ import {
   Pause,
 } from "lucide-react";
 import {
-  SCORING_VERSION,
   best,
   read,
   type Reference,
@@ -52,6 +52,7 @@ export function Library({
       [
         s.title,
         s.artist,
+        s.category,
         s.back?.name,
         s.original?.name,
         albums.find((album) => album.id === s.albumId)?.title,
@@ -149,7 +150,7 @@ export function Library({
                 {tracks.map((song) => {
                   const pb = best(
                     history.filter(
-                      (take) => take.scoringVersion === SCORING_VERSION,
+                      (take) => take.scoringVersion === scoringVersion(song.id),
                     ),
                     song.id,
                   );
@@ -164,7 +165,10 @@ export function Library({
                       </span>
                       <span className="song-title">
                         <b dir="auto">{song.title}</b>
-                        <em>{song.artist}</em>
+                        <em>
+                          {song.artist}
+                          {song.category && " · " + song.category}
+                        </em>
                       </span>
                       {!compact && pb !== undefined && (
                         <small>
@@ -227,7 +231,10 @@ export function Detail({
   useEffect(() => {
     if (!loadLyrics || previewLyrics || !s.ref) return;
     const controller = new AbortController();
-    void fetch(s.ref, { signal: controller.signal, cache: "no-cache" })
+    void fetch(s.ref, {
+      signal: controller.signal,
+      cache: site.refCache as RequestCache,
+    })
       .then((response) => response.json())
       .then((reference: Reference) => {
         if (!controller.signal.aborted && Array.isArray(reference.lines)) {
@@ -286,7 +293,7 @@ export function Detail({
         if (error?.name !== "AbortError") fail(true);
       });
       const standby = players.current[1 - active.current];
-      if (standby) standby.preload = "auto";
+      if (standby && site.preload) standby.preload = "auto";
     }
   }
   const orig = t("Original", "מקור"),
@@ -377,18 +384,20 @@ export function Detail({
             }}
           />
           {clock(track.duration)}
-          <a
-            href={track.url}
-            download={track.name}
-            aria-label={
-              t("Download", "הורדה") + " " + (track === s.back ? inst : orig)
-            }
-            title={
-              t("Download", "הורדה") + " " + (track === s.back ? inst : orig)
-            }
-          >
-            <Download />
-          </a>
+          {site.downloads && (
+            <a
+              href={track.url}
+              download={track.name}
+              aria-label={
+                t("Download", "הורדה") + " " + (track === s.back ? inst : orig)
+              }
+              title={
+                t("Download", "הורדה") + " " + (track === s.back ? inst : orig)
+              }
+            >
+              <Download />
+            </a>
+          )}
         </div>
         <label className="volume">
           {t("Volume", "עוצמה")}

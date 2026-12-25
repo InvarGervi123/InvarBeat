@@ -1,3 +1,4 @@
+import { site } from "./site";
 /** One compressed microphone segment, placed on the instrumental timeline. */
 interface VocalSegment {
   start: number;
@@ -31,7 +32,7 @@ export class TakeRecorder {
       return;
     try {
       const recorder = new MediaRecorder(this.stream, {
-        audioBitsPerSecond: 160000,
+        audioBitsPerSecond: site.bitrate * 1000,
       });
       const chunks: Blob[] = [];
       const audio = new Promise<Blob>((resolve) => {
@@ -153,7 +154,10 @@ export function encodeWave(
   view.setUint32(40, bytes.byteLength - 44, true);
 
   const sample = (i: number, channel: number) =>
-    backing ? Math.SQRT1_2 * (voice[i] + (backing[channel][i] ?? 0)) : voice[i];
+    backing
+      ? Math.SQRT1_2 *
+        ((voice[i] * site.mixVoice) / 100 + (backing[channel][i] ?? 0))
+      : voice[i];
   let peak = 0.98;
   for (let i = 0; i < voice.length; i++)
     for (let channel = 0; channel < channels; channel++)

@@ -117,3 +117,24 @@ test("published tolerance retains meaningful semitone discrimination", () => {
     assert.equal(performance.grade().score, score);
   }
 });
+
+test("custom scoring and input rejection remain independent", () => {
+  const rules = {
+    attack: 80,
+    tolerance: 100,
+    pitchWeight: 1,
+    durationWeight: 0,
+    timingWeight: 0,
+  };
+  const performance = new PerformanceScore([69, 69], rules);
+  performance.add(1, 70);
+  assert.deepEqual(performance.grade(), {
+    score: 50,
+    pitch: 50,
+    timing: 50,
+    duration: 50,
+  });
+  const quiet = tone(440).map((x) => x * 0.1);
+  assert.equal(pitchObserver(4096, -25)(quiet, 48000).rejection, "level");
+  assert.ok(pitchObserver(4096, -48)(quiet, 48000).midi);
+});

@@ -1,7 +1,8 @@
+import { scoringVersion } from "./site";
 /** Local-only history with per-song summaries and replayable result cards. */
 import { useState } from "react";
 import { Trophy, ChevronRight } from "lucide-react";
-import { SCORING_VERSION, type Song, type Take } from "./core";
+import { type Song, type Take } from "./core";
 import type { Translate } from "./Results";
 
 /** Derive statistics from completed takes so filtering never changes stored records. */
@@ -27,7 +28,8 @@ export function Records({
     );
   const scores = rows
     .filter(
-      (r) => r.scoringVersion === SCORING_VERSION && r.stoppedAt === undefined,
+      (r) =>
+        r.scoringVersion === scoringVersion(r.id) && r.stoppedAt === undefined,
     )
     .map((r) => r.score);
   return (
@@ -104,7 +106,7 @@ export function Records({
                 {new Date(h.date).toLocaleString(t("en", "he"))}
                 {h.stoppedAt !== undefined &&
                   " · " + t("Incomplete", "לא הושלם")}
-                {h.scoringVersion !== SCORING_VERSION &&
+                {h.scoringVersion !== scoringVersion(h.id) &&
                   " · " + t("Previous scoring", "שיטת ניקוד קודמת")}
               </em>
             </span>

@@ -1,3 +1,4 @@
+import { site, applySite, scoringVersion } from "./site";
 /** The root owns navigation and persisted state. Audio lifetimes are confined to
  * mounted pages. A deep link only opens the picker and never requests a mic. */
 import { useState, useEffect, useRef } from "react";
@@ -22,7 +23,6 @@ import {
   read,
   save,
   best,
-  SCORING_VERSION,
 } from "./core";
 import { Game } from "./Game";
 import { Library, Detail } from "./Library";
@@ -61,10 +61,12 @@ function App() {
     [warning, warn] = useState(false);
   const [hebrew, lang] = usePreference(
     "he",
-    navigator.language.startsWith("he"),
+    site.language === "auto"
+      ? navigator.language.startsWith("he")
+      : site.language === "he",
   );
-  const [dark, theme] = usePreference("dark", false);
-  const [latency, adjust] = usePreference("delay", 80);
+  const [dark, theme] = usePreference("dark", site.dark);
+  const [latency, adjust] = usePreference("delay", site.latency);
   const t: Translate = (en, he) => (hebrew ? he : en);
   const language = () => lang(!hebrew),
     toggle = () => theme(!dark);
@@ -76,7 +78,7 @@ function App() {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", dark ? "#000000" : "#f5f5ef");
+      ?.setAttribute("content", dark ? site.night : site.paper);
   }, [hebrew, dark]);
   useEffect(() => {
     void fetch("/albums.json", { cache: "no-cache" })
@@ -86,6 +88,11 @@ function App() {
     fetch("/catalog.json", { cache: "no-cache" })
       .then((r) => r.json())
       .then((data: Song[]) => {
+        data = data
+          .filter((s) => !s.hidden)
+          .map((s) =>
+            s.listenOnly ? { ...s, ref: undefined, offset: undefined } : s,
+          );
         catalog(data);
         setCatalogReady(true);
         const linked = data.find(
@@ -119,13 +126,13 @@ function App() {
     setCapture(recording);
     const id = selected!.id;
     const comparable = history.filter(
-      (take) => take.scoringVersion === SCORING_VERSION,
+      (take) => take.scoringVersion === scoringVersion(selected!.id),
     );
     const value = {
       ...grade,
       id,
       date: new Date().toISOString(),
-      scoringVersion: SCORING_VERSION,
+      scoringVersion: scoringVersion(id),
       stoppedAt,
       record:
         stoppedAt === undefined && grade.score > (best(comparable, id) ?? 0),
@@ -136,25 +143,30 @@ function App() {
     result(value);
     go("results");
   }
-  const available = songs.filter((s) => s.ref);
+  const available = songs
+    .filter((s) => s.ref || s.featured)
+    .sort((a, b) => Number(!!b.featured) - Number(!!a.featured));
   const library = () => go("library");
   const nav = [
     ["home", House, t("Home", "בית")],
-    ["library", LibraryBig, t("Music Library", "ספריית מוזיקה")],
+    ["library", LibraryBig, t(site.libraryEn, site.libraryHe)],
     ["records", Trophy, t("My Records", "השיאים שלי")],
   ] as const;
   const navigation = (className: string) => (
     <nav className={className} aria-label={t("Main navigation", "ניווט ראשי")}>
-      {nav.map(([p, Icon, name]) => (
-        <button
-          key={p}
-          aria-current={p === page ? "page" : undefined}
-          onClick={() => go(p)}
-        >
-          <Icon />
-          {name}
-        </button>
-      ))}
+      {(site.recordsFirst ? [nav[0], nav[2], nav[1]] : nav).map(
+        ([p, Icon, name]) => (
+          <button
+            key={p}
+            aria-label={name}
+            aria-current={p === page ? "page" : undefined}
+            onClick={() => go(p)}
+          >
+            <Icon />
+            <span>{name}</span>
+          </button>
+        ),
+      )}
     </nav>
   );
   return (
@@ -166,8 +178,8 @@ function App() {
           <header>
             <div className="wrap bar">
               <button className="brand" dir="ltr" onClick={() => go("home")}>
-                <img alt="" src="/logo.svg?v=1.3.1" />
-                InvarBeat
+                <img alt="" src={site.logo} />
+                {site.brand}
               </button>
               {navigation("desktop-nav")}
               <div className="utility">
@@ -210,27 +222,26 @@ function App() {
           )}
           {page === "home" && (
             <>
-              <section className="home-title">
-                <div>
-                  <h1>{t("Karaoke", "קריוקי")}</h1>
-                  <p>
-                    {t(
-                      "Choose a track to listen or sing.",
-                      "בחרו שיר להאזנה או לשירה.",
-                    )}
-                  </p>
-                </div>
-                <button className="primary" onClick={library}>
-                  {t("Browse all songs", "לכל השירים")}
-                </button>
-              </section>
-              <Library
-                compact
-                songs={available.slice(0, 5)}
-                t={t}
-                history={history}
-                open={pick}
-              />
+              <div className={site.heroFirst ? "" : "reverse-home"}>
+                <section className="home-title">
+                  <div>
+                    <h1>{t(site.titleEn, site.titleHe)}</h1>
+                    <p>{t(site.introEn, site.introHe)}</p>
+                  </div>
+                  <button className="primary" onClick={library}>
+                    {t(site.browseEn, site.browseHe)}
+                  </button>
+                </section>
+                {site.picks > 0 && (
+                  <Library
+                    compact
+                    songs={available.slice(0, site.picks)}
+                    t={t}
+                    history={history}
+                    open={pick}
+                  />
+                )}
+              </div>
             </>
           )}
           {page === "library" && (
@@ -285,7 +296,9 @@ function App() {
           )}
           {page === "about" && (
             <section className="panel">
-              <h1>{t("About", "אודות")} InvarBeat</h1>
+              <h1>
+                {t("About", "אודות")} {site.brand}
+              </h1>
               <p>{credit}</p>
               <p>{t("Music", "מוזיקה")} · Yam I Am Unfiltered</p>
               <p>
@@ -295,10 +308,10 @@ function App() {
                 )}
               </p>
               <p>
-                {t(
-                  "Pitch 60% · Timing 30% · Duration 10%",
-                  "גובה הצליל 60% · תזמון 30% · משך 10%",
-                )}
+                {t("Pitch", "גובה הצליל")} {site.pitchWeight} ·{" "}
+                {t("Timing", "תזמון")} {site.timingWeight} ·{" "}
+                {t("Duration", "משך")} {site.durationWeight} (
+                {t("relative weights", "משקלים יחסיים")})
               </p>
               <small>
                 v{release.version} · © 2026 Invar Gervi · Apache 2.0 (
@@ -320,7 +333,9 @@ function App() {
           song={selected}
           album={albums.find((album) => album.id === selected.albumId)}
           pb={best(
-            history.filter((take) => take.scoringVersion === SCORING_VERSION),
+            history.filter(
+              (take) => take.scoringVersion === scoringVersion(selected!.id),
+            ),
             selected.id,
           )}
           close={() => {
@@ -352,5 +367,6 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
       /* The web app also runs without service worker support. */
     });
 }
+applySite();
 restoreReleaseRoute();
 createRoot(document.getElementById("root")!).render(<App />);

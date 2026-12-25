@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build && node scripts/notices.mjs && node scripts/pwa-build.mjs",
+    "build": "node scripts/check-site.mjs && tsc && vite build && node scripts/notices.mjs && node scripts/pwa-build.mjs",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:ui": "playwright test"

@@ -1,3 +1,4 @@
+import { site, settings } from "./site";
 /** Self-contained take. The media element is the only playback clock. */
 import { useEffect, useRef, useState } from "react";
 import { Maximize, Pause, Play, RotateCcw, X, Mic } from "lucide-react";
@@ -30,20 +31,21 @@ function chart(
   const w = canvas.width,
     h = canvas.height;
   c.clearRect(0, 0, w, h);
-  const y = (n: number) => 10 + ((100 - n) * (h - 20)) / 68;
+  const y = (n: number) =>
+    10 + ((100 + site.padding - n) * (h - 20)) / (68 + 2 * site.padding);
   c.fillStyle = "#ffffff22";
   for (let n = 36; n <= 96; n += 4) c.fillRect(0, y(n), w, 1);
   for (let j = -40; j < 110; j++) {
     const n = notes[i + j];
     if (n) {
-      c.fillStyle = j < 0 ? "#6428a0" : "#a855f7";
+      c.fillStyle = j < 0 ? "#6428a0" : site.guide;
       c.fillRect((j + 40) * 8, y(n) - 5, 9, 10);
     }
   }
   c.fillStyle = "white";
   c.fillRect(320, 0, 3, h);
-  c.strokeStyle = "#fff";
-  c.fillStyle = "#fff";
+  c.strokeStyle = site.trace;
+  c.fillStyle = site.trace;
   c.lineWidth = 2;
   c.beginPath();
   let linked = false;
@@ -90,6 +92,7 @@ export function Game({
   const [practice, setPractice] = useState(false);
   const [section, setSection] = useState<{ a: number; b?: number }>();
   const length = song.back!.duration;
+  const rules = settings(song.id);
   const diagnosticPanel = useRef<HTMLDetailsElement>(null);
   const lastObservation = useRef<DiagnosticFrame | null>(null);
   const [diagnostic, setDiagnostic] = useState<DiagnosticFrame | null>(null);
@@ -153,17 +156,18 @@ export function Game({
           ),
         );
       const data: Reference = await fetch(song.ref!, {
-        cache: "no-cache",
+        cache: site.refCache as RequestCache,
       }).then((r) => r.json());
       if (!data.pitch?.length || !Array.isArray(data.lines)) throw Error();
       if (!audio.current || input.current !== mic) return;
       const lines = read("lyrics." + song.id, data.lines);
       setRef(withLyricEdits(data, lines));
-      score.current = new PerformanceScore(data.pitch);
+      score.current = new PerformanceScore(data.pitch, rules);
       pitchTrace.current = new Float32Array(data.pitch.length);
       lastObservation.current = null;
       setDiagnostic(null);
       recording.current = mic.record(latency);
+      audio.current.volume = rules.volume / 100;
       audio.current.src = song.back!.url;
       await resume();
     } catch (e) {
@@ -203,7 +207,7 @@ export function Game({
       end: Math.max(before, pass.current.end),
       revision: pass.current.revision + 1,
     };
-    score.current = new PerformanceScore(ref.pitch.slice(origin));
+    score.current = new PerformanceScore(ref.pitch.slice(origin), rules);
     pitchTrace.current.fill(0);
     lastObservation.current = null;
     setDiagnostic(null);
@@ -566,7 +570,7 @@ export function Game({
                 setPractice(false);
                 setSection(undefined);
                 audio.current!.currentTime = 0;
-                score.current = new PerformanceScore(ref!.pitch);
+                score.current = new PerformanceScore(ref!.pitch, rules);
                 pitchTrace.current.fill(0);
                 lastObservation.current = null;
                 setDiagnostic(null);
