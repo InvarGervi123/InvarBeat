@@ -194,6 +194,12 @@ def review_pitch(vocal_file, backing_file, reference):
     return json.loads(output)
 
 
+def _save_cache(path, value):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        stream.write(json.dumps(value).encode())
+    Path(stream.name).replace(path)
+
+
 def cached_reference(vocal, backing, device="cpu", *, transcribe=True):
     """Reuse analysis by audio hashes. Hand-timed lyrics never invoke Whisper."""
     CACHE.mkdir(exist_ok=True)
@@ -206,13 +212,13 @@ def cached_reference(vocal, backing, device="cpu", *, transcribe=True):
         cache = pitch_only
     if not cache.exists():
         data = analyze(vocal.read_bytes(), backing.read_bytes(), device, transcribe=transcribe)
-        cache.write_text(json.dumps(data), encoding="utf8")
+        _save_cache(cache, data)
     reference = json.loads(cache.read_text(encoding="utf8"))
     if not reference:
         return {}
     reviewed = analysis.with_suffix(".pitch-v4.json")
     if not reviewed.exists():
-        reviewed.write_text(json.dumps(review_pitch(vocal, backing, reference)), encoding="utf8")
+        _save_cache(reviewed, review_pitch(vocal, backing, reference))
     reference["pitch"] = json.loads(reviewed.read_text(encoding="utf8"))
     if not transcribe:
         reference["lines"] = []

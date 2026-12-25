@@ -221,7 +221,11 @@ class CatalogDraft:
         target = self.path(url, staged=True)
         if not self.path(url).exists():
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
+            temporary = target.with_name(uuid4().hex + ".tmp")
+            temporary.write_bytes(data)
+            temporary.replace(target)
+        elif self.path(url).read_bytes() != data:
+            raise ValueError("Media digest conflict. Check staged assets.")
         if artwork:
             return url
         if not seconds:
