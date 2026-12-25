@@ -3,6 +3,8 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "tests",
   testMatch: "*.spec.ts",
+  // Concurrent offline DSP and browser capture compete for real-time audio frames.
+  workers: 2,
   timeout: 40000,
   use: {
     baseURL: "http://localhost:4173",
